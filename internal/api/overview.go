@@ -134,6 +134,9 @@ func schemas() map[string]any {
 			}, "symbol", "name", "call", "headline", "summary_md", "watch_md", "sources")),
 			"generated_at":   map[string]any{"type": "string", "format": "date-time"},
 			"market_outlook": map[string]any{"type": "object"},
+			"politics": array(object(map[string]any{
+				"headline": str(), "summary_md": str(), "impact_md": str(), "sources": array(source),
+			}, "headline", "summary_md", "impact_md", "sources")),
 		}, "date", "headline", "overview_md", "watch_md", "calls", "industries", "stock_news", "generated_at"),
 			"完整欄位規則與範例見 GET /api/guide 第 4 步；伺服器拒收未知欄位。"),
 		"CallEntry": object(map[string]any{"symbol": str(), "name": str(), "reason": str()}, "symbol", "name", "reason"),

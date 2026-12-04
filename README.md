@@ -36,6 +36,14 @@ flowchart LR
     "long_bull": [],
     "long_bear": []
   },
+  "politics": [
+    {
+      "headline": "美國商務部擬擴大 AI 晶片出口審查，台灣伺服器供應鏈出貨可能多一道關卡",
+      "summary_md": "已公布草案，尚未生效，評論期 9 月 6 日截止。",
+      "impact_md": "- AI 伺服器組裝（廣達 2382）：若照草案生效，出貨可能多一道審查",
+      "sources": [{"title": "美商務部擬擴大 AI 晶片出口審查", "url": "https://example.com/export-control"}]
+    }
+  ],
   "industries": [{"name": "科技", "events": [{"headline": "產業要聞", "summary_md": "事件摘要"}], "watch_md": "- 追蹤後續訂單"}],
   "stock_news": [
     {
@@ -52,7 +60,7 @@ flowchart LR
 }
 ```
 
-`market_outlook` 在新每日報告中只填 `direction`（`up`、`down`、`range`、`uncertain`）與非空白 `summary_md`，不填 `trajectory_md` 與 `trajectory_chart`。`summary_md` 分別判斷開盤傾向與收盤方向並交代依據，兩者各自依證據獨立判斷，任一階段證據不足只影響該階段，不影響另一方。方向判斷以報告日加權指數收盤相對前一交易日收盤為準。舊欄位仍相容：舊報告的 `trajectory_md` 走勢文字與 `trajectory_chart`（其 `open`、`midday`、`close` 各用 `above`、`near`、`below` 表示相對前收的定性位置；圖示不代表點位或漲跌幅）照原樣儲存、讀回與顯示，舊報告也可省略圖、走勢文字或整個預測，API 對這些欄位的驗證不變。`stock_news[].call` 只接受 `short_bull`、`short_bear`、`long_bull`、`long_bear`、`none`。日期必須是有效的 `YYYY-MM-DD`；`headline`、`overview_md`、`watch_md` 不得為空；每個 source 必須有 URL；四個 calls 清單中的每個 symbol 必須在 `stock_news` 有對應條目。`none` 代表有重大新聞但方向不明，不得放進 calls 清單，前台也不顯示多空標籤。
+`market_outlook` 在新每日報告中只填 `direction`（`up`、`down`、`range`、`uncertain`）與非空白 `summary_md`，不填 `trajectory_md` 與 `trajectory_chart`。`summary_md` 分別判斷開盤傾向與收盤方向並交代依據，兩者各自依證據獨立判斷，任一階段證據不足只影響該階段，不影響另一方。方向判斷以報告日加權指數收盤相對前一交易日收盤為準。舊欄位仍相容：舊報告的 `trajectory_md` 走勢文字與 `trajectory_chart`（其 `open`、`midday`、`close` 各用 `above`、`near`、`below` 表示相對前收的定性位置；圖示不代表點位或漲跌幅）照原樣儲存、讀回與顯示，舊報告也可省略圖、走勢文字或整個預測，API 對這些欄位的驗證不變。`politics` 列出時間窗口內政府、政治人物、國會或監管機關可能影響台股的行動與表態，每個事件的 `headline`、`summary_md`、`impact_md`（可能受影響的台股產業或個股）不得為空白，`sources` 至少一個且都要有 URL。新報告一律帶這個欄位，沒有事件就填 `[]`；舊報告沒有這個欄位仍可讀取，前台不顯示該區塊。`stock_news[].call` 只接受 `short_bull`、`short_bear`、`long_bull`、`long_bear`、`none`。日期必須是有效的 `YYYY-MM-DD`；`headline`、`overview_md`、`watch_md` 不得為空；每個 source 必須有 URL；四個 calls 清單中的每個 symbol 必須在 `stock_news` 有對應條目。`none` 代表有重大新聞但方向不明，不得放進 calls 清單，前台也不顯示多空標籤。
 
 呼叫範例：
 

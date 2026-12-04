@@ -165,6 +165,7 @@ func (s *Site) renderReport(r *report.Report, nav, notice, conferences string) s
 	b.WriteString(`<aside class="watch" data-section="watch"><h2>今日觀察</h2><div class="md">`)
 	b.WriteString(s.markdown(r.WatchMD))
 	b.WriteString(`</div></aside></section>`)
+	b.WriteString(s.renderPolitics(r.Politics))
 	b.WriteString(renderCalls(r.Calls))
 	b.WriteString(conferences)
 	b.WriteString(adSlot)
@@ -313,6 +314,45 @@ func (s *Site) renderIndustries(industries []report.Industry) string {
 	return b.String()
 }
 
+// renderPolitics omits the section for reports stored before it existed (nil)
+// and shows an empty-state line when the run found no material event.
+func (s *Site) renderPolitics(events []report.PoliticalEvent) string {
+	if events == nil {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(`<section class="section" data-section="politics"><div class="section-head"><h2>政治與政策</h2><span class="note">政府、政治人物與監管機關的動向，以及可能受影響的台股</span></div><div class="news-list">`)
+	if len(events) == 0 {
+		b.WriteString(`<p>今日無重大政治與政策事件。</p>`)
+	}
+	for _, event := range events {
+		fmt.Fprintf(&b, `<article class="news-entry politics-event"><div class="news-id"><h3 class="event-headline">%s</h3></div><div class="news-body md">`, html.EscapeString(event.Headline))
+		b.WriteString(s.markdown(event.SummaryMD))
+		b.WriteString(`<div class="entry-watch"><span class="entry-watch-label">可能影響</span><div class="md">` + s.markdown(event.ImpactMD) + `</div></div>`)
+		b.WriteString(renderSources(event.Sources))
+		b.WriteString(`</div></article>`)
+	}
+	b.WriteString(`</div></section>`)
+	return b.String()
+}
+
+func renderSources(sources []report.Source) string {
+	if len(sources) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(`<div class="srcs"><span class="lbl">來源</span>`)
+	for _, source := range sources {
+		if href, ok := safeHTTPURL(source.URL); ok {
+			fmt.Fprintf(&b, `<a href="%s" rel="noopener noreferrer" target="_blank">%s</a>`, html.EscapeString(href), html.EscapeString(source.Title))
+		} else {
+			fmt.Fprintf(&b, `<span>%s</span>`, html.EscapeString(source.Title))
+		}
+	}
+	b.WriteString(`</div>`)
+	return b.String()
+}
+
 func (s *Site) renderStockNews(news []report.StockNews) string {
 	var b strings.Builder
 	b.WriteString(`<section class="section" data-section="stock-news"><div class="section-head"><h2>個股新聞詳情</h2></div><div class="news-list">`)
@@ -329,17 +369,7 @@ func (s *Site) renderStockNews(news []report.StockNews) string {
 		b.WriteString(s.markdown(item.SummaryMD))
 		b.WriteString(s.renderEntryWatch(item.WatchMD))
 		b.WriteString(renderChips(item.Chips))
-		if len(item.Sources) > 0 {
-			b.WriteString(`<div class="srcs"><span class="lbl">來源</span>`)
-			for _, source := range item.Sources {
-				if href, ok := safeHTTPURL(source.URL); ok {
-					fmt.Fprintf(&b, `<a href="%s" rel="noopener noreferrer" target="_blank">%s</a>`, html.EscapeString(href), html.EscapeString(source.Title))
-				} else {
-					fmt.Fprintf(&b, `<span>%s</span>`, html.EscapeString(source.Title))
-				}
-			}
-			b.WriteString(`</div>`)
-		}
+		b.WriteString(renderSources(item.Sources))
 		b.WriteString(`</div></article>`)
 	}
 	b.WriteString(`</div></section>`)

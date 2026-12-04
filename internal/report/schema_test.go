@@ -274,3 +274,55 @@ func TestReportValidateMarketTrajectoryChart(t *testing.T) {
 		t.Fatalf("chart without trajectory accepted: %s", errs)
 	}
 }
+
+func politicalEvent() PoliticalEvent {
+	return PoliticalEvent{
+		Headline:  "輝達執行長出席參議院聽證，承認晶片可能遭走私",
+		SummaryMD: "聽證會上表態，尚未有新的管制行動。",
+		ImpactMD:  "- AI 伺服器供應鏈：若美方加嚴出口審查，出貨可能遞延",
+		Sources:   []Source{{Title: "聽證會報導", URL: "https://example.com/politics"}},
+	}
+}
+
+func TestReportValidatePolitics(t *testing.T) {
+	tests := []struct {
+		name string
+		edit func(*Report)
+		want []string
+	}{
+		{name: "legacy report without politics", edit: func(r *Report) { r.Politics = nil }},
+		{name: "no material event", edit: func(r *Report) { r.Politics = []PoliticalEvent{} }},
+		{name: "valid event", edit: func(r *Report) { r.Politics = []PoliticalEvent{politicalEvent()} }},
+		{name: "blank fields", edit: func(r *Report) {
+			event := politicalEvent()
+			event.Headline, event.SummaryMD, event.ImpactMD = " ", "\n", "\t"
+			r.Politics = []PoliticalEvent{politicalEvent(), event}
+		}, want: []string{"politics[1].headline", "politics[1].summary_md", "politics[1].impact_md"}},
+		{name: "no sources", edit: func(r *Report) {
+			event := politicalEvent()
+			event.Sources = nil
+			r.Politics = []PoliticalEvent{event}
+		}, want: []string{"politics[0].sources"}},
+		{name: "source without url", edit: func(r *Report) {
+			event := politicalEvent()
+			event.Sources = []Source{{Title: "無網址"}}
+			r.Politics = []PoliticalEvent{event}
+		}, want: []string{"politics[0].sources[0].url"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := validReport()
+			tt.edit(&r)
+			errs := strings.Join(r.Validate(), "\n")
+			if len(tt.want) == 0 && errs != "" {
+				t.Fatalf("Validate() errors = %q, want none", errs)
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(errs, want) {
+					t.Errorf("Validate() errors = %q, want substring %q", errs, want)
+				}
+			}
+		})
+	}
+}
