@@ -104,13 +104,15 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-Compose 會自動讀取本目錄的 `.env`，不需要額外參數。`syralit.toml` 已包進映像，不必掛載；`.env` 控制的是管理員密碼、站台對外網址、對外埠與資料庫落地位置（`BRIEFAST_DATA`，預設為 named volume）。也可以直接注入環境變數：
+Compose 會自動讀取本目錄的 `.env`，不需要額外參數。`syralit.toml` 已包進映像，不必掛載；`.env` 控制的是管理員密碼、站台對外網址、晨報發布後觸發的排程、對外埠與資料庫落地位置（`BRIEFAST_DATA`，預設為 named volume）。也可以直接注入環境變數：
 
 ```bash
 BRIEFAST_ADMIN_PASSWORD='replace-me' BRIEFAST_PORT=8600 docker compose up -d --build
 ```
 
 `BRIEFAST_SITE_URL` 是站台對外網址，公開頁的 canonical、Open Graph 與 sitemap 用它組出絕對網址。未設定時會依請求的 `Host` 與 `X-Forwarded-Proto` 推導；正式部署請務必設定，因為反向代理沒送 `X-Forwarded-Proto` 時推導結果會退化成 `http`。
+
+`CLAUDE_INVESTMENT_RESEARCH_NEWS_ROUTINE_URL` 與 `CLAUDE_INVESTMENT_RESEARCH_NEWS_ROUTINE_TOKEN` 設定晨報發布後要觸發的 Claude Code 排程（目前是「讀新聞預測台股」）。網址與 token 在 claude.ai/code/routines 該排程的編輯頁加 API 觸發後取得，token 只顯示一次。兩個都設定時，每個台北日期第一次成功發布當天晨報，伺服器就在背景呼叫一次該排程的 `/fire`，把晨報純文字（第一行是日期與標題，上限 65,536 字元）放進 `text`。同日覆寫與補發過去日期不觸發；網路錯誤或 5xx 重試一次，429 依 `Retry-After` 等待後重試一次（要等超過 15 分鐘就放棄，交給下游排程自己的備援），其他 4xx 不重試。結果寫進後台更新紀錄（`routine_fire_ok`／`routine_fire_failed`），失敗不影響晨報發布。任一個沒設、或網址不是 https，就不觸發。服務在重試等待中重啟的話，那一次觸發會遺失，更新紀錄也不會有結果。
 
 `BRIEFAST_PORT` 是主機對外 port，容器內固定使用 8600。資料目錄預設掛 `briefast-data` named volume；在 `.env` 把 `BRIEFAST_DATA` 設成主機路徑即改為 bind mount。主機目錄不需要事先建立或調整權限——容器啟動時會自行建立並把擁有者設為應用使用者，再降權執行，應用程序本身不以 root 執行。無論哪種，重建或重啟容器都不會刪除 reports、API keys 或 update log。網域與 HTTPS 應由外部反向代理處理。
 
