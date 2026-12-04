@@ -21,9 +21,10 @@ The homepage SHALL render the report with the newest date found in the report st
 - **THEN** an empty-state message is shown and the page renders without error
 
 ---
+
 ### Requirement: Fixed report layout
 
-The report page SHALL render exactly five fixed content sections in this order: pre-market overview, today's watch, stock calls, industry news summary, stock news detail. On the homepage only, an upcoming-conferences section SHALL be inserted between the stock calls section and the advertising slot whenever at least one stored conference has held_on on or after the current Asia/Taipei date; when none exists the section SHALL be omitted entirely. Historical report views SHALL NOT render the conferences section. Section headers, ordering, and styling SHALL be defined in application code and SHALL NOT be alterable by report payload or conference payload content.
+The report page SHALL render exactly five fixed content sections in this order: pre-market overview, today's watch, stock calls, industry news summary, stock news detail. When the report carries a politics field, a politics-and-policy section SHALL be inserted between today's watch and the stock calls section; when the field is absent the section SHALL be omitted entirely. On the homepage only, an upcoming-conferences section SHALL be inserted between the stock calls section and the advertising slot whenever at least one stored conference has held_on on or after the current Asia/Taipei date; when none exists the section SHALL be omitted entirely. Historical report views SHALL NOT render the conferences section. Section headers, ordering, and styling SHALL be defined in application code and SHALL NOT be alterable by report payload or conference payload content.
 
 #### Scenario: Section order independent of payload
 
@@ -45,7 +46,11 @@ The report page SHALL render exactly five fixed content sections in this order: 
 - **WHEN** a dated report view renders while upcoming conferences exist
 - **THEN** the page contains no conferences section
 
----
+#### Scenario: Politics section placement
+
+- **WHEN** a report carrying a politics field is rendered on the homepage or a dated view
+- **THEN** the politics section appears after today's watch and before the stock calls section, and the five fixed sections keep their order
+
 ### Requirement: Stock calls display
 
 The stock calls section SHALL group entries into four cards: short-term bullish, short-term bearish, long-term bullish, long-term bearish. Bullish cards SHALL use red accents and bearish cards SHALL use green accents (Taiwan market convention). Each entry SHALL show the stock name, symbol, and its one-line reason.
@@ -56,6 +61,7 @@ The stock calls section SHALL group entries into four cards: short-term bullish,
 - **THEN** each entry appears in its matching card with name, symbol, and reason
 
 ---
+
 ### Requirement: Stock news detail display
 
 The stock news detail section SHALL render one entry per stock_news item: stock name and symbol, the entry headline, a call tag matching its call value, the summary markdown, and its news source links. The headline SHALL render in the entry's identification area alongside the stock name rather than inside the body text. Entries with call value none SHALL show no tag.
@@ -76,6 +82,7 @@ The stock news detail section SHALL render one entry per stock_news item: stock 
 - **THEN** that headline appears in the entry's identification area with the stock name and symbol
 
 ---
+
 ### Requirement: History browsing
 
 The history page SHALL list report dates from newest to oldest, 10 per page, each row showing the date and the report headline. Selecting a date SHALL render that day's report using the same layout as the homepage.
@@ -128,6 +135,7 @@ A historical report view SHALL offer masthead navigation to both the homepage an
 - **THEN** the not-found state offers links to both the homepage and the history list
 
 ---
+
 ### Requirement: Disclaimer footer
 
 Every public report view SHALL display a fixed disclaimer footer stating the content is AI-generated from public news, is for reference only, and is not investment advice. The footer text SHALL be defined in application code, not in report payloads.
@@ -138,6 +146,7 @@ Every public report view SHALL display a fixed disclaimer footer stating the con
 - **THEN** the disclaimer footer is displayed
 
 ---
+
 ### Requirement: Watch points display
 
 The industry news summary section and the stock news detail section SHALL render each entry's watch_md as a visually distinct block labeled 觀察重點, placed after the entry's summary content, with styling defined in application code. When an entry has no watch_md value or an empty one — such as reports stored before the field existed — the block SHALL be omitted entirely, with no placeholder text and no rendering error.
@@ -153,6 +162,7 @@ The industry news summary section and the stock news detail section SHALL render
 - **THEN** industry and stock entries render without a 觀察重點 block and without placeholder content
 
 ---
+
 ### Requirement: Industry event headlines display
 
 The industry news summary section SHALL render each event of a section as its own unit: the event headline as a heading styled distinctly from body text, followed by that event's body markdown. Multiple events within one section SHALL be visually separable from each other. Headline styling SHALL be defined in application code and SHALL NOT be alterable by report payload content.
@@ -163,6 +173,7 @@ The industry news summary section SHALL render each event of a section as its ow
 - **THEN** both event headlines render as headings above their own bodies and the two events read as separate units
 
 ---
+
 ### Requirement: Chip data display
 
 For every stock_news entry that carries a chips object, the stock news detail section SHALL render a chip block labeled 籌碼面 after the entry's watch points block (or after the summary content when no watch points block renders) and before the source links. The block SHALL contain three horizontal bar rows for foreign investors, investment trust, and dealers. Bar widths SHALL be computed server-side, scaled proportionally to the largest absolute net value among the three rows; a zero net value SHALL render its row with a zero-width bar. Net-buy bars SHALL use the bullish red accent and net-sell bars SHALL use the bearish green accent (Taiwan market convention), with no rounded corners and no shadows, consistent with the established layout language. Each row SHALL show its net value converted from shares to lots (divided by 1,000 and rounded to the nearest integer) with an explicit plus sign for positive values.
@@ -200,6 +211,7 @@ When an entry has no chips object — such as reports stored before the field ex
 - **THEN** stock news entries render without a 籌碼面 block and without placeholder content
 
 ---
+
 ### Requirement: Advertising slot
 
 Report pages SHALL carry one advertising slot placed between the stock calls section and the industry news section. The slot SHALL be visually delimited from editorial content by a rule and a label reading 廣告, because the advertisement itself is rendered by a third party whose appearance the application does not control.
@@ -244,6 +256,7 @@ Pages without report content SHALL NOT carry the slot.
 | waiting-for-report home page | absent |
 
 ---
+
 ### Requirement: Upcoming conferences section
 
 The upcoming-conferences section SHALL be headed 近期法說會 with a note stating that predictions are the model's pre-conference view. It SHALL render one card per upcoming conference ordered by held_on ascending then symbol, each card showing the company name and symbol, the conference date with weekday and time when held_at is non-empty, a prediction tag, the brief headline, and a link labelled 會前報告 → to /conference/?symbol=<symbol>&date=<held_on>. The prediction tag SHALL read 會後看漲 in the bullish red accent for bull, 會後看跌 in the bearish green accent for bear, and 無法判斷 in the neutral outlined style for none (Taiwan market convention, never reversed). Cards SHALL use the four-column rule layout of the stock calls section with no rounded corners and no shadows, collapsing to two columns at 1080px and one column at 767px.
@@ -279,6 +292,7 @@ When at least one settled conference with a bull or bear prediction exists, the 
 - **THEN** the section renders the cards, no accuracy line, and no settled list
 
 ---
+
 ### Requirement: Conference brief page
 
 The site SHALL serve /conference/ taking symbol and date query parameters, rendering the stored brief for that (symbol, held_on) pair on the standard paper background with the masthead, navigation back to the homepage, and the fixed disclaimer footer. The page SHALL show: company name and symbol; conference date with weekday, time, and venue; the prediction tag; the brief headline; the summary markdown under a 判斷依據 heading; a 基本面 block; the watch points block labelled 觀察重點; the chip block when chips is present (same rendering as stock news entries); source links; and a line stating generated_at and announced_on.
@@ -311,6 +325,7 @@ When the brief has been settled, the page SHALL show a result band under the mas
 - **THEN** the page renders a not-found state linking to the homepage and no error
 
 ---
+
 ### Requirement: Live update on conference changes
 
 When a conference brief is ingested or settled, connected homepage sessions SHALL re-render so the conferences section reflects the new state without a manual reload, using the same shared version signal as report ingestion.
@@ -321,6 +336,7 @@ When a conference brief is ingested or settled, connected homepage sessions SHAL
 - **THEN** the conferences section appears or gains the new card without a reload
 
 ---
+
 ### Requirement: Market outlook display
 
 The homepage and dated report view SHALL display an available daily market outlook after the pre-market overview headline and a disclosure containing its complete body, within the overview's main column, with a fixed label, localized direction, and rendered explanatory text. When `trajectory_chart` exists, both views SHALL render a three-stage qualitative path diagram after the direction and before the `trajectory_md` text. The diagram SHALL directly label opening, intraday, and closing levels relative to the preceding close, visibly identify itself as a scenario rather than index points, and expose an equivalent text description without hover or interaction. When `trajectory_md` exists, both views SHALL label and render it before the explanation. Bullish direction SHALL use Taiwan-market red, bearish direction SHALL use green, and `range` and `uncertain` SHALL use neutral styling. When a stored report has no outlook, neither view SHALL show an empty outlook block; when it has no trajectory or chart, neither view SHALL show an empty label or placeholder. The five fixed sections SHALL keep their existing order.
@@ -346,6 +362,7 @@ The homepage and dated report view SHALL display an available daily market outlo
 - **THEN** the overview renders without an outlook block or placeholder
 
 ---
+
 ### Requirement: Newspaper illustrations and progressive reading
 
 Both homepage and dated report views SHALL provide an illustrated industry guide using only the current report's industry event counts. The guide SHALL link to matching industry sections, label counts as news coverage rather than market performance, omit empty sectors, and omit itself when no events exist. Four reusable illustrations SHALL depict technology, finance, traditional industry, and real estate using etched ink, halftone, and muted slate-blue, ochre, and gray-brown washes. Unknown industries SHALL retain their escaped names and counts without an unrelated illustration. The full overview and each industry event body SHALL remain in the page behind native keyboard-operable disclosures, initially collapsed, with visible event headlines and unchanged watch items, sources, five-section order, outlook, and disclaimer. The illustration asset SHALL be embedded in the binary and served through a read-only cacheable URL with a valid image MIME type and conditional GET support. Desktop, mobile, dark mode, and print SHALL remain legible; print SHALL reveal disclosure content. Red and green SHALL retain bullish and bearish meaning, and illustrations SHALL NOT encode predictions, fabricated relationships, or fabricated values. No JSON or database change SHALL be required.
@@ -371,3 +388,22 @@ Both homepage and dated report views SHALL provide an illustrated industry guide
 
 - **WHEN** a browser requests the embedded image, repeats the request with its ETag, or attempts a POST
 - **THEN** GET returns a valid WebP with cache headers, matching conditional GET returns 304, and POST returns 405
+
+### Requirement: Politics and policy section display
+
+The report page SHALL render the politics field as a section titled 政治與政策. Each event SHALL show its headline as a heading, its summary_md body, its impact_md under a label 可能影響, and its sources as links that open safely. When the field is an empty list the section SHALL show one line 今日無重大政治與政策事件。 When the field is absent, as in reports stored before it existed, the section SHALL NOT be rendered and no placeholder SHALL appear. Styling SHALL be defined in application code.
+
+#### Scenario: Event rendered with impact and sources
+
+- **WHEN** a report carries one politics event with a headline, summary, impact list and one source
+- **THEN** the 政治與政策 section shows the headline, the summary, a 可能影響 block with the impact list, and the source link
+
+#### Scenario: No material event
+
+- **WHEN** a report carries an empty politics list
+- **THEN** the section renders with the line 今日無重大政治與政策事件。 and no event entries
+
+#### Scenario: Legacy report without the field
+
+- **WHEN** a report stored without a politics field is rendered
+- **THEN** no 政治與政策 section and no placeholder text appear

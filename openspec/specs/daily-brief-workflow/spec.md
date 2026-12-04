@@ -3,7 +3,9 @@
 ## Purpose
 
 每日盤前晨報的工作流程：交易日檢查、新聞蒐集與去重、產業與個股判讀、法說會處理、報告 JSON 組成與發布。流程說明由 `GET /api/guide` 提供。
+
 ## Requirements
+
 ### Requirement: Daily workflow guide served by the API
 
 The daily pre-market workflow SHALL be served by GET /api/guide as ordered steps: collect industry and stock market news, judge stock calls from the news, compose the report JSON, and POST it to the site API. The repo SHALL NOT ship a separate daily-brief skill package. The README SHALL provide the one-line Cowork task instruction that tells the agent to read the workspace .env and then follow GET /api/guide.
@@ -153,7 +155,7 @@ The guide SHALL require the agent to record the success or failure of every conf
 
 ### Requirement: Same-day overwrite guard
 
-The guide SHALL require the agent, before POSTing a report for a date that already has a published report, to compare the new report's industries count and stock_news count against the published version. When either count is lower, the guide SHALL direct the agent to stop, explain why the new report carries less content, and wait for instruction instead of overwriting.
+The guide SHALL require the agent, before POSTing a report for a date that already has a published report, to compare the new report's industries count, stock_news count and politics event count against the published version, counting an absent politics field as zero. When any count is lower, the guide SHALL direct the agent to stop, explain why the new report carries less content, and wait for instruction instead of overwriting.
 
 #### Scenario: Shrinking rerun halted
 
@@ -165,11 +167,16 @@ The guide SHALL require the agent, before POSTing a report for a date that alrea
 - **WHEN** a rerun produces counts equal to or greater than the published report for that date
 - **THEN** the agent POSTs the report without an extra confirmation step
 
+#### Scenario: Rerun that loses politics events halted
+
+- **WHEN** a rerun carries no politics events while the published report for that date has two
+- **THEN** the agent stops before POSTing, explains the reduction, and waits for instruction
+
 ---
 
 ### Requirement: Taiwan-market coverage boundary
 
-The guide SHALL limit calls and stock_news entries to Taiwan-listed stocks. The guide SHALL direct international market developments and foreign-listed company news into overview_md only, and SHALL NOT allow foreign-listed symbols in calls or stock_news.
+The guide SHALL limit calls and stock_news entries to Taiwan-listed stocks. The guide SHALL direct international market developments and foreign-listed company news into overview_md, and actions or statements by foreign governments and politicians into politics, and SHALL NOT allow foreign-listed symbols in calls or stock_news.
 
 #### Scenario: Foreign stock news routed to overview
 
@@ -196,7 +203,7 @@ The guide SHALL require every industries event and every stock_news entry to car
 
 ### Requirement: Pinned source endpoints
 
-The guide SHALL pin every news source to a named list endpoint verified to be reachable and to yield full article text, and SHALL NOT direct the agent to discover sources from portal homepages. The pinned set SHALL be: cnyes category list API with the six categories tw_stock, headline, tech, tw_macro, cnyeshouse, and wd_stock, whose list response already carries full article content and stock tags so no detail-page fetch is made, with wd_stock feeding overview_md only; TWSE OpenAPI datasets t187ap04_L (material information) and t187ap05_L (monthly revenue) pulled whole and filtered by the collection window; CTEE rss_web livenews RSS for the six categories policy, stock, finance, industry, house, and tech, with article bodies fetched over plain HTTP and no headless browser; CNA finance RSS; TechNews site feed; LTN business RSS; and CNBC top stories RSS at www.cnbc.com/id/100003114/device/rss/rss.html, with CNBC article bodies fetched over plain HTTP and subject to the foreign wire scope requirement. The guide SHALL NOT list WSJ Markets as a source, because its article pages sit behind a paywall and feed summaries alone cannot support judgement, and SHALL NOT list UDN as a source.
+The guide SHALL pin every news source to a named list endpoint verified to be reachable and to yield full article text, and SHALL NOT direct the agent to discover sources from portal homepages. The pinned set SHALL be: cnyes category list API with the six categories tw_stock, headline, tech, tw_macro, cnyeshouse, and wd_stock, whose list response already carries full article content and stock tags so no detail-page fetch is made, with wd_stock feeding overview_md only; TWSE OpenAPI datasets t187ap04_L (material information) and t187ap05_L (monthly revenue) pulled whole and filtered by the collection window; CTEE rss_web livenews RSS for the six categories policy, stock, finance, industry, house, and tech, with article bodies fetched over plain HTTP and no headless browser; CNA finance RSS; CNA domestic politics RSS (feeds.feedburner.com/rsscna/politics) and CNA international RSS (feeds.feedburner.com/rsscna/intworld), feeding the politics pass; TechNews site feed; LTN business RSS; CNBC top stories RSS at www.cnbc.com/id/100003114/device/rss/rss.html, with CNBC article bodies fetched over plain HTTP; BBC world and business RSS and Al Jazeera RSS, with article bodies fetched over plain HTTP; and, as headline-only leads, NYT politics and world RSS and a Google News RSS search restricted to apnews.com. Every foreign source is free and needs no key, and all of them are subject to the foreign wire scope requirement. The guide SHALL NOT list WSJ Markets as a source, because its article pages sit behind a paywall and feed summaries alone cannot support judgement, and SHALL NOT list UDN as a source.
 
 Because CNBC sits behind Akamai and rejects tool-style User-Agent values (curl, python-requests, Claude-User and similar) with 403 Access Denied on both the feed and article pages, the guide SHALL require every CNBC request — the RSS list fetch and each article-page fetch — to carry a desktop browser User-Agent header, SHALL print one working User-Agent string and a copyable curl invocation in the batch five instructions, and SHALL direct the agent, on any CNBC 403, to first confirm the header was sent and resend with it before treating the response as a source failure. Only a 403 or connection failure that persists with the browser User-Agent SHALL count as a CNBC failure under the source collection completeness gate. The CNBC feed description carries only a one-sentence summary, so the guide SHALL NOT offer feed summaries as a substitute for fetching the article page.
 
@@ -228,8 +235,6 @@ Because CNBC sits behind Akamai and rejects tool-style User-Agent values (curl, 
 - **WHEN** a CNBC request returns 403
 - **THEN** the agent verifies the browser User-Agent header was sent, resends with it if it was missing, and records CNBC as a failed source only when the browser-User-Agent request also fails after the one retry allowed by the completeness gate
 
----
-
 ### Requirement: TWSE request throttling
 
 The guide SHALL require TWSE OpenAPI requests to run serially with an interval of at least five seconds between requests, and SHALL forbid parallel TWSE fetches. When TWSE responds 429 or refuses the connection, the guide SHALL direct the agent to wait sixty seconds and retry once; when the retry also fails, the agent SHALL treat TWSE as a failed secondary source under the source collection completeness gate.
@@ -248,7 +253,7 @@ The guide SHALL require TWSE OpenAPI requests to run serially with an interval o
 
 ### Requirement: Two-pass ranked judgement
 
-The guide SHALL split judgement into two passes run in order: an industry pass using the industry analyst perspective, then a stock pass using the equity analyst perspective. Before writing in each pass, the guide SHALL require the agent to rank the window's news by importance using that pass's criteria, compared in listed order. Industry-pass criteria: (1) supply-demand or price shifts that already happened, (2) policy or regulatory measures about to take binding effect, (3) breadth of impact across the chain, (4) durability of the shift, (5) certainty of the information. Stock-pass criteria: (1) quantifiable earnings impact already visible, (2) factual tier — company disclosure above company outlook above analyst views above supply-chain chatter above rumor, (3) how soon the impact shows up in results, (4) irreversible change in competitive position, (5) fund-flow signals as corroboration only. The ranking SHALL govern only which events lead a section, how much depth each item receives, and ordering within summaries; the guide SHALL forbid using the ranking to cap or exclude items from the report, and the no-quota rule SHALL remain in force.
+The guide SHALL split judgement into passes run in order: an industry pass using the industry analyst perspective, then a stock pass using the equity analyst perspective, then the politics and policy pass defined in its own requirement. Before writing in each pass, the guide SHALL require the agent to rank the window's news by importance using that pass's criteria, compared in listed order. Industry-pass criteria: (1) supply-demand or price shifts that already happened, (2) policy or regulatory measures about to take binding effect, (3) breadth of impact across the chain, (4) durability of the shift, (5) certainty of the information. Stock-pass criteria: (1) quantifiable earnings impact already visible, (2) factual tier — company disclosure above company outlook above analyst views above supply-chain chatter above rumor, (3) how soon the impact shows up in results, (4) irreversible change in competitive position, (5) fund-flow signals as corroboration only. The ranking SHALL govern only which events lead a section, how much depth each item receives, and ordering within summaries; the guide SHALL forbid using the ranking to cap or exclude items from the report, and the no-quota rule SHALL remain in force.
 
 #### Scenario: Ranking shapes emphasis not inclusion
 
@@ -285,7 +290,7 @@ The guide SHALL include writing-craft rules for both judgement passes, all bound
 
 ### Requirement: Batched collection with per-batch counts
 
-The guide SHALL split collection into five named batches, each naming the endpoints it covers and each reporting its own counts. Batch one SHALL cover the six cnyes category endpoints and report, per category, how many items were returned and how many of those were unread. Batch two SHALL cover the two TWSE datasets and report, per dataset, how many records fall inside the collection window. Batch three SHALL cover the six CTEE category feeds and report unread counts per category. Batch four SHALL cover the CNA, TechNews, and LTN feeds and report unread counts per source. Batch five SHALL cover the CNBC top stories feed and report its returned and unread counts.
+The guide SHALL split collection into five named batches, each naming the endpoints it covers and each reporting its own counts. Batch one SHALL cover the six cnyes category endpoints and report, per category, how many items were returned and how many of those were unread. Batch two SHALL cover the two TWSE datasets and report, per dataset, how many records fall inside the collection window. Batch three SHALL cover the six CTEE category feeds and report unread counts per category. Batch four SHALL cover the CNA finance, CNA domestic politics, CNA international, TechNews, and LTN feeds and report unread counts per source. Batch five SHALL cover the CNBC, BBC world, BBC business, Al Jazeera, NYT politics, NYT world and AP search feeds and report returned and unread counts per source.
 
 The five batches MAY run in parallel with one another, since they target independent hosts. Within batch two the two TWSE requests SHALL remain serial under the existing interval rule, because that limit applies per host rather than per batch. After all batches return, the guide SHALL require a consolidated table covering every source, and SHALL forbid starting judgement until that table is complete — an absent entry SHALL be treated as an unattempted source, not as an absence of news. A batch whose sources remain unreachable after the retry SHALL be recorded as failed in the consolidated table and handled under the source collection completeness gate: publication proceeds from what was collected, including when the failed batch is the primary source batch or batch five, and every missing source is listed in the run report.
 
@@ -313,7 +318,7 @@ The five batches MAY run in parallel with one another, since they target indepen
 
 ### Requirement: Foreign wire scope and cross-language deduplication
 
-The guide SHALL restrict foreign wire content (CNBC top stories) to overview_md and to background context inside industry event summaries, and SHALL NOT allow foreign wire items to create or support calls or stock_news entries. Because POST /api/seen/similar compares article bodies within one language and cannot match a Chinese article against an English article covering the same event, the guide SHALL direct the agent to deduplicate foreign wire items by event against the Taiwanese sources collected in the same run: a foreign wire item whose event is already covered by a Taiwanese source SHALL be judged as not reported, recorded via POST /api/seen/record with decision skipped, and the Taiwanese version SHALL be the one used. Only foreign wire items covering events absent from the Taiwanese sources SHALL feed report content.
+The guide SHALL restrict foreign wire content (batch five) to overview_md, to background context inside industry event summaries, to politics events, and to evidence for the market outlook, and SHALL NOT allow foreign wire items to create or support calls or stock_news entries. Because POST /api/seen/similar compares article bodies within one language and cannot match a Chinese article against an English article covering the same event, the guide SHALL direct the agent to deduplicate foreign wire items by event against the Taiwanese sources collected in the same run: a foreign wire item whose event is already covered by a Taiwanese source SHALL be judged as not reported, recorded via POST /api/seen/record with decision skipped, and the Taiwanese version SHALL be the one used. Only foreign wire items covering events absent from the Taiwanese sources SHALL feed report content.
 
 #### Scenario: Event already covered by Taiwanese media
 
@@ -323,7 +328,7 @@ The guide SHALL restrict foreign wire content (CNBC top stories) to overview_md 
 #### Scenario: Event only in foreign wires
 
 - **WHEN** a CNBC item reports an export-control detail that no Taiwanese source in the window covers
-- **THEN** the item informs overview_md or industry event background, and no calls or stock_news entry cites it
+- **THEN** the item informs overview_md, industry event background or a politics event, and no calls or stock_news entry cites it
 
 ### Requirement: Previous-close reference data
 
@@ -661,3 +666,75 @@ Before composing the outlook, the workflow SHALL check the latest completed U.S.
 
 ---
 
+### Requirement: Politics and policy pass
+
+The guide SHALL add a third judgement pass, after the industry and stock passes, that fills the report's politics array. It SHALL cover actions and statements by governments, politicians, legislatures and regulators that may move Taiwan stocks, and SHALL route central-bank decisions and economic data to overview_md. It SHALL rank events by enacted action over scheduled decision over statement over rumor, then by Taiwan exposure, timing and factual tier, using rank only for order and depth.
+
+#### Scenario: Hearing becomes a politics event
+
+- **WHEN** the window contains reports that a chipmaker's chief executive told a U.S. Senate hearing that its chips may have been smuggled
+- **THEN** the report carries a politics event for the hearing, ranked below any enacted control in the same window
+
+---
+
+### Requirement: Politics event content
+
+The guide SHALL require each politics event to state in summary_md whether it is an action taken or only a statement and its next decision point, to list possibly affected Taiwan industries or stocks with names and Taiwan symbols in impact_md in conditional language, and to cite at least one source fetched in the run. It SHALL require politics in every new report, as an empty list when no event qualifies.
+
+#### Scenario: Statement without new controls
+
+- **WHEN** a politics event covers a hearing statement with no new rule
+- **THEN** summary_md marks it as a statement and impact_md names possibly affected Taiwan suppliers in conditional language
+
+#### Scenario: Quiet day
+
+- **WHEN** no political or policy event in the window could affect Taiwan stocks
+- **THEN** the report carries politics as an empty list
+
+---
+
+### Requirement: Politics evidence boundary
+
+The guide SHALL NOT let a stock named in impact_md enter calls or stock_news without the stock pass's own Taiwan-source evidence. It SHALL register multi-day political events through the seen-events endpoint with a key 政治|事件簡稱|起始日 and SHALL direct later reports to describe only new developments of a registered event.
+
+#### Scenario: Named stock without Taiwan-source news
+
+- **WHEN** impact_md names a Taiwan stock that has no Taiwan-source news in the window
+- **THEN** no calls or stock_news entry is created for that stock
+
+#### Scenario: Hearing continues the next day
+
+- **WHEN** a hearing registered yesterday continues today
+- **THEN** the politics event describes today's new testimony without announcing the hearing as new
+
+---
+
+### Requirement: Political events weighed in the market outlook
+
+When politics is not empty, the guide SHALL require market_outlook.summary_md to state whether the political events support, offset, or do not affect the opening and closing judgements, and why. When a major event points against the U.S. or TX night session, the summary SHALL explain why the judgement holds or changes. It SHALL cite only politics and verified news and SHALL NOT predict unannounced policy outcomes.
+
+#### Scenario: Policy risk against a strong U.S. session
+
+- **WHEN** SOX rose sharply overnight while politics carries a hearing that raises export-control risk for Taiwan suppliers
+- **THEN** summary_md weighs the hearing against the U.S. session and explains the resulting opening and closing judgements
+
+#### Scenario: Event judged not to affect today
+
+- **WHEN** politics carries a draft rule whose comment period has not begun
+- **THEN** summary_md states that the draft does not change today's judgement and gives the reason
+
+---
+
+### Requirement: Headline-only foreign leads
+
+The guide SHALL treat the NYT RSS feeds and the AP Google News search feed as leads only, because their article pages refuse automated fetches. A lead SHALL NOT by itself support a politics event, overview_md, or the market outlook, and SHALL NOT appear in sources. The guide SHALL direct the agent to find a full-text report of the same event among the run's other sources and cite that report, and otherwise to leave the event out and note the unmatched lead in the run report.
+
+#### Scenario: Lead matched by a full-text source
+
+- **WHEN** an AP headline reports a Senate hearing and a BBC article in the same run covers it in full
+- **THEN** the politics event is written from and cites the BBC article, and the AP headline is not cited
+
+#### Scenario: Lead without a full-text source
+
+- **WHEN** a NYT headline reports a policy move that no fetched full-text source covers
+- **THEN** the report does not mention the move and the run report lists the unmatched lead
