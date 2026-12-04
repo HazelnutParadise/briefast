@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/HazelnutParadise/briefast/internal/report"
 	"github.com/HazelnutParadise/briefast/internal/store"
@@ -31,7 +32,7 @@ func setupHandler(t *testing.T) (*store.Store, store.APIKey, *countNotifier, htt
 		t.Fatal(err)
 	}
 	n := &countNotifier{}
-	return s, key, n, NewReportHandler(s, n)
+	return s, key, n, NewReportHandler(s, n, nil)
 }
 
 func apiReport() report.Report {
@@ -476,5 +477,49 @@ func TestReportHandlerKeepsEmptyPoliticsOnRead(t *testing.T) {
 	w := readRequest(t, s, key.Token, "2026-08-07")
 	if !strings.Contains(w.Body.String(), `"politics":[]`) {
 		t.Fatalf("read body lost the empty politics list: %s", w.Body.String())
+	}
+}
+
+type recordingHook struct{ dates []string }
+
+func (h *recordingHook) Published(r report.Report) { h.dates = append(h.dates, r.Date) }
+
+func TestReportHandlerCallsPublishHookOnlyOnTodaysFirstPublication(t *testing.T) {
+	s, err := store.Open(filepath.Join(t.TempDir(), "briefast.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	key, err := s.CreateAPIKey(context.Background(), "cowork-daily", "valid-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hook := &recordingHook{}
+	handler := NewReportHandler(s, nil, hook).(*ReportHandler)
+	// 2026-12-03T23:30Z is 07:30 on 2026-12-04 in Taipei.
+	handler.now = func() time.Time { return time.Date(2026, 12, 3, 23, 30, 0, 0, time.UTC) }
+
+	send := func(date, headline string) {
+		t.Helper()
+		value := apiReport()
+		value.Date, value.Headline = date, headline
+		if w := request(t, handler, key.Token, value); w.Code != http.StatusOK {
+			t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
+		}
+	}
+	send("2026-12-03", "補發昨天")
+	send("2026-12-04", "今天第一版")
+	send("2026-12-04", "今天覆寫")
+	if !reflect.DeepEqual(hook.dates, []string{"2026-12-04"}) {
+		t.Fatalf("hook dates = %v, want only today's first publication", hook.dates)
+	}
+
+	value := apiReport()
+	value.Date, value.Headline = "2026-12-05", ""
+	if w := request(t, handler, key.Token, value); w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d", w.Code)
+	}
+	if len(hook.dates) != 1 {
+		t.Fatalf("a rejected report reached the hook: %v", hook.dates)
 	}
 }

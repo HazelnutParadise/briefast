@@ -23,7 +23,7 @@ type Route struct {
 
 // Routes returns every /api endpoint, including the overview and OpenAPI
 // document that describe the list itself.
-func Routes(s *store.Store, notifier Notifier) []Route {
+func Routes(s *store.Store, notifier Notifier, published PublishHook) []Route {
 	conferences := NewConferenceHandler(s, notifier)
 	seen := NewSeenHandler(s)
 	routes := []Route{
@@ -34,7 +34,7 @@ func Routes(s *store.Store, notifier Notifier) []Route {
 			Errors:  []int{401, 405},
 		},
 		{
-			Method: http.MethodPost, Path: "/api/report", Auth: true, Handler: NewReportHandler(s, notifier),
+			Method: http.MethodPost, Path: "/api/report", Auth: true, Handler: NewReportHandler(s, notifier, published),
 			Summary:     "發布或全量覆寫當日晨報",
 			RequestBody: jsonBody(ref("Report")),
 			Success:     jsonContent(object(map[string]any{"ok": constant(true), "date": dateSchema()}, "ok", "date")),

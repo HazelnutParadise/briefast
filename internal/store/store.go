@@ -164,26 +164,33 @@ func upsertReport(ctx context.Context, exec interface {
 	return nil
 }
 
-func (s *Store) IngestReport(ctx context.Context, r report.Report, payload []byte, key APIKey) error {
+// IngestReport stores the report and its ingest_ok log in one transaction.
+// created reports whether the date had no report before this call, so a
+// caller can tell a first publication from a same-day overwrite.
+func (s *Store) IngestReport(ctx context.Context, r report.Report, payload []byte, key APIKey) (created bool, err error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("begin ingest: %w", err)
+		return false, fmt.Errorf("begin ingest: %w", err)
 	}
 	defer tx.Rollback()
+	var existing int
+	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM reports WHERE date = ?", r.Date).Scan(&existing); err != nil {
+		return false, fmt.Errorf("check existing report: %w", err)
+	}
 	now := formatTime(s.now())
 	if err := upsertReport(ctx, tx, r, payload, now); err != nil {
-		return err
+		return false, err
 	}
 	if err := addUpdateLog(ctx, tx, UpdateLog{
 		At: s.now(), APIKeyID: &key.ID, KeyName: key.Name,
 		ReportDate: r.Date, Action: "ingest_ok",
 	}); err != nil {
-		return err
+		return false, err
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit ingest: %w", err)
+		return false, fmt.Errorf("commit ingest: %w", err)
 	}
-	return nil
+	return existing == 0, nil
 }
 
 func (s *Store) LatestReport(ctx context.Context) (*report.Report, error) {

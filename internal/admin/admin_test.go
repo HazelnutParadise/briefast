@@ -104,7 +104,7 @@ func TestRevokeKeyChangesAdminStateAndAPIAuthentication(t *testing.T) {
 		t.Fatalf("revoked key not visually distinguished: %s", got)
 	}
 
-	handler := briefapi.NewReportHandler(s, nil)
+	handler := briefapi.NewReportHandler(s, nil, nil)
 	req := httptest.NewRequest(http.MethodPost, "/api/report", bytes.NewBufferString(`{}`))
 	req.Header.Set("Authorization", "Bearer "+key.Token)
 	w := httptest.NewRecorder()

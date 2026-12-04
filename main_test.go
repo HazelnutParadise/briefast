@@ -302,7 +302,7 @@ func TestAPIRoutesMatchOverviewAndOpenAPI(t *testing.T) {
 	}
 
 	served := map[string]bool{}
-	for _, route := range briefapi.Routes(s, nil) {
+	for _, route := range briefapi.Routes(s, nil, nil) {
 		served[route.Method+" "+route.Path] = true
 		path := strings.ReplaceAll(route.Path, "{date}", "2026-08-07")
 		w := httptest.NewRecorder()

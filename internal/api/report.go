@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/HazelnutParadise/briefast/internal/report"
 	"github.com/HazelnutParadise/briefast/internal/store"
@@ -19,13 +20,21 @@ type Notifier interface {
 	Notify()
 }
 
-type ReportHandler struct {
-	store    *store.Store
-	notifier Notifier
+// PublishHook is told about a report the first time its date is published,
+// when that date is today in Taipei. It must not block the request.
+type PublishHook interface {
+	Published(report.Report)
 }
 
-func NewReportHandler(s *store.Store, notifier Notifier) http.Handler {
-	return &ReportHandler{store: s, notifier: notifier}
+type ReportHandler struct {
+	store     *store.Store
+	notifier  Notifier
+	published PublishHook
+	now       func() time.Time
+}
+
+func NewReportHandler(s *store.Store, notifier Notifier, published PublishHook) http.Handler {
+	return &ReportHandler{store: s, notifier: notifier, published: published, now: time.Now}
 }
 
 func (h *ReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -67,12 +76,18 @@ func (h *ReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.store.IngestReport(r.Context(), reportValue, payload, key); err != nil {
+	created, err := h.store.IngestReport(r.Context(), reportValue, payload, key)
+	if err != nil {
 		writeServerError(w, err)
 		return
 	}
 	if h.notifier != nil {
 		h.notifier.Notify()
+	}
+	// Only the day's first publication counts: a same-day overwrite or a
+	// backfilled past date must not start the downstream routine again.
+	if created && h.published != nil && reportValue.Date == report.TaipeiDate(h.now()) {
+		h.published.Published(reportValue)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "date": reportValue.Date})
 }
