@@ -61,6 +61,9 @@ func TestGuideDailyReportExampleValidatesMarketOutlook(t *testing.T) {
 	if r.MarketOutlook == nil || strings.TrimSpace(r.MarketOutlook.SummaryMD) == "" {
 		t.Fatal("daily report example has no market outlook explanation")
 	}
+	if len(r.Politics) == 0 {
+		t.Fatal("daily report example must show a politics event")
+	}
 	if r.MarketOutlook.TrajectoryMD != nil || r.MarketOutlook.TrajectoryChart != nil {
 		t.Fatal("daily report example must omit intraday trajectory fields")
 	}
@@ -102,6 +105,9 @@ func TestReadmeReportExampleValidates(t *testing.T) {
 	}
 	if r.MarketOutlook == nil || strings.TrimSpace(r.MarketOutlook.SummaryMD) == "" {
 		t.Fatal("README example has no market outlook explanation")
+	}
+	if len(r.Politics) == 0 {
+		t.Fatal("README example must show a politics event")
 	}
 	if r.MarketOutlook.TrajectoryMD != nil || r.MarketOutlook.TrajectoryChart != nil {
 		t.Fatal("README example must omit intraday trajectory fields")

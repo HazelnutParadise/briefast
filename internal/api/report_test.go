@@ -426,3 +426,55 @@ func TestReportHandlerRejectsNonStringMarketTrajectory(t *testing.T) {
 		t.Fatalf("reports = %d, err = %v", count, err)
 	}
 }
+
+func TestReportHandlerPoliticsRoundTripAndValidation(t *testing.T) {
+	s, key, _, handler := setupHandler(t)
+	value := apiReport()
+	value.Politics = []report.PoliticalEvent{{
+		Headline: "參議院聽證點名晶片走私", SummaryMD: "執行長表態，尚無新管制。",
+		ImpactMD: "- AI 伺服器供應鏈出貨審查可能加嚴", Sources: []report.Source{{Title: "報導", URL: "https://example.com/p"}},
+	}}
+	if w := request(t, handler, key.Token, value); w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
+	}
+	w := readRequest(t, s, key.Token, value.Date)
+	var got report.Report
+	if err := decodeReadReport(w, &got); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.Politics, value.Politics) {
+		t.Fatalf("politics = %+v, want %+v", got.Politics, value.Politics)
+	}
+
+	value.Politics[0].ImpactMD = " "
+	value.Politics[0].Sources = nil
+	w = request(t, handler, key.Token, value)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+	for _, want := range []string{"politics[0].impact_md", "politics[0].sources"} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Errorf("errors missing %q: %s", want, w.Body.String())
+		}
+	}
+}
+
+func TestReportHandlerKeepsEmptyPoliticsOnRead(t *testing.T) {
+	s, key, _, handler := setupHandler(t)
+	raw, err := json.Marshal(apiReport())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		t.Fatal(err)
+	}
+	payload["politics"] = []any{}
+	if w := request(t, handler, key.Token, payload); w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
+	}
+	w := readRequest(t, s, key.Token, "2026-08-07")
+	if !strings.Contains(w.Body.String(), `"politics":[]`) {
+		t.Fatalf("read body lost the empty politics list: %s", w.Body.String())
+	}
+}

@@ -24,6 +24,18 @@ type Report struct {
 	StockNews     []StockNews    `json:"stock_news"`
 	GeneratedAt   string         `json:"generated_at"`
 	MarketOutlook *MarketOutlook `json:"market_outlook,omitempty"`
+	// Politics is nil for reports stored before the section existed; an
+	// empty list means the run found no material political or policy event.
+	Politics []PoliticalEvent `json:"politics,omitzero"`
+}
+
+// PoliticalEvent is an action or statement by a government, politician,
+// legislature or regulator that may move Taiwan stocks.
+type PoliticalEvent struct {
+	Headline  string   `json:"headline"`
+	SummaryMD string   `json:"summary_md"`
+	ImpactMD  string   `json:"impact_md"`
+	Sources   []Source `json:"sources"`
 }
 
 const (
@@ -148,6 +160,25 @@ func (r Report) Validate() []string {
 				if wrongClose {
 					errs = append(errs, "market_outlook.trajectory_chart.close 與 direction 不符")
 				}
+			}
+		}
+	}
+	for i, event := range r.Politics {
+		if strings.TrimSpace(event.Headline) == "" {
+			errs = append(errs, fmt.Sprintf("politics[%d].headline 不得為空", i))
+		}
+		if strings.TrimSpace(event.SummaryMD) == "" {
+			errs = append(errs, fmt.Sprintf("politics[%d].summary_md 不得為空", i))
+		}
+		if strings.TrimSpace(event.ImpactMD) == "" {
+			errs = append(errs, fmt.Sprintf("politics[%d].impact_md 不得為空", i))
+		}
+		if len(event.Sources) == 0 {
+			errs = append(errs, fmt.Sprintf("politics[%d].sources 至少要有一個來源", i))
+		}
+		for j, source := range event.Sources {
+			if strings.TrimSpace(source.URL) == "" {
+				errs = append(errs, fmt.Sprintf("politics[%d].sources[%d].url 不得為空", i, j))
 			}
 		}
 	}

@@ -710,3 +710,40 @@ func TestMarketOutlookOpeningAndClosingWithoutIntradayPath(t *testing.T) {
 		})
 	}
 }
+
+func TestPoliticsSectionPlacementContentAndLegacyOmission(t *testing.T) {
+	s, app := setupSite(t)
+	value := fullReport("2026-08-07")
+	value.Politics = []report.PoliticalEvent{{
+		Headline:  "參議院聽證點名晶片走私",
+		SummaryMD: "執行長在聽證會表態，尚未有新管制。",
+		ImpactMD:  "- AI 伺服器供應鏈可能面臨更嚴的出貨審查",
+		Sources:   []report.Source{{Title: "聽證會報導", URL: "https://example.com/hearing"}},
+	}}
+	saveReport(t, s, value)
+	for name, page := range map[string]func(){"home": app.Home, "history": func() { app.HistoryPage(1, value.Date) }} {
+		t.Run(name, func(t *testing.T) {
+			at := sy.NewAppTest(page)
+			at.Run()
+			got := renderedHTML(t, at)
+			for _, want := range []string{"政治與政策", "參議院聽證點名晶片走私", "執行長在聽證會表態", "可能影響", "AI 伺服器供應鏈可能面臨更嚴的出貨審查", `href="https://example.com/hearing"`} {
+				if !strings.Contains(got, want) {
+					t.Errorf("missing %q", want)
+				}
+			}
+			watch, politics, calls := strings.Index(got, `data-section="watch"`), strings.Index(got, `data-section="politics"`), strings.Index(got, `data-section="calls"`)
+			if !(watch < politics && politics < calls) {
+				t.Errorf("politics section at %d, want between watch %d and calls %d", politics, watch, calls)
+			}
+		})
+	}
+
+	value.Politics = []report.PoliticalEvent{}
+	if got := app.renderReport(&value, navToHistory, "", ""); !strings.Contains(got, `data-section="politics"`) || !strings.Contains(got, `<p class="no-call">今日無重大政治與政策事件。</p>`) {
+		t.Error("empty politics list must render the section with its empty-state line")
+	}
+	value.Politics = nil
+	if got := app.renderReport(&value, navToHistory, "", ""); strings.Contains(got, `data-section="politics"`) || strings.Contains(got, "政治與政策") {
+		t.Error("legacy report without politics must not render the section")
+	}
+}
