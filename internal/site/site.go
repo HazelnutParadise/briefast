@@ -323,7 +323,7 @@ func (s *Site) renderPolitics(events []report.PoliticalEvent) string {
 	var b strings.Builder
 	b.WriteString(`<section class="section" data-section="politics"><div class="section-head"><h2>政治與政策</h2><span class="note">政府、政治人物與監管機關的動向，以及可能受影響的台股</span></div><div class="news-list">`)
 	if len(events) == 0 {
-		b.WriteString(`<p>今日無重大政治與政策事件。</p>`)
+		b.WriteString(`<p class="no-call">今日無重大政治與政策事件。</p>`)
 	}
 	for _, event := range events {
 		fmt.Fprintf(&b, `<article class="news-entry politics-event"><div class="news-id"><h3 class="event-headline">%s</h3></div><div class="news-body md">`, html.EscapeString(event.Headline))

@@ -1,5 +1,81 @@
 ## MODIFIED Requirements
 
+### Requirement: Same-day overwrite guard
+
+The guide SHALL require the agent, before POSTing a report for a date that already has a published report, to compare the new report's industries count, stock_news count and politics event count against the published version, counting an absent politics field as zero. When any count is lower, the guide SHALL direct the agent to stop, explain why the new report carries less content, and wait for instruction instead of overwriting.
+
+#### Scenario: Shrinking rerun halted
+
+- **WHEN** a rerun for a date produces three industries while the published report for that date has four
+- **THEN** the agent stops before POSTing, explains the reduction, and waits for instruction
+
+#### Scenario: Non-shrinking rerun proceeds
+
+- **WHEN** a rerun produces counts equal to or greater than the published report for that date
+- **THEN** the agent POSTs the report without an extra confirmation step
+
+#### Scenario: Rerun that loses politics events halted
+
+- **WHEN** a rerun carries no politics events while the published report for that date has two
+- **THEN** the agent stops before POSTing, explains the reduction, and waits for instruction
+
+---
+
+### Requirement: Taiwan-market coverage boundary
+
+The guide SHALL limit calls and stock_news entries to Taiwan-listed stocks. The guide SHALL direct international market developments and foreign-listed company news into overview_md, and actions or statements by foreign governments and politicians into politics, and SHALL NOT allow foreign-listed symbols in calls or stock_news.
+
+#### Scenario: Foreign stock news routed to overview
+
+- **WHEN** the day's news includes a major move in a US-listed company relevant to Taiwan supply chains
+- **THEN** the development is summarized in overview_md, and no calls or stock_news entry is created for the foreign symbol
+
+---
+
+### Requirement: Two-pass ranked judgement
+
+The guide SHALL split judgement into passes run in order: an industry pass using the industry analyst perspective, then a stock pass using the equity analyst perspective, then the politics and policy pass defined in its own requirement. Before writing in each pass, the guide SHALL require the agent to rank the window's news by importance using that pass's criteria, compared in listed order. Industry-pass criteria: (1) supply-demand or price shifts that already happened, (2) policy or regulatory measures about to take binding effect, (3) breadth of impact across the chain, (4) durability of the shift, (5) certainty of the information. Stock-pass criteria: (1) quantifiable earnings impact already visible, (2) factual tier — company disclosure above company outlook above analyst views above supply-chain chatter above rumor, (3) how soon the impact shows up in results, (4) irreversible change in competitive position, (5) fund-flow signals as corroboration only. The ranking SHALL govern only which events lead a section, how much depth each item receives, and ordering within summaries; the guide SHALL forbid using the ranking to cap or exclude items from the report, and the no-quota rule SHALL remain in force.
+
+#### Scenario: Ranking shapes emphasis not inclusion
+
+- **WHEN** the industry pass ranks a confirmed contract-price increase above an unconfirmed capacity rumor
+- **THEN** the price increase leads its section with more depth while the rumor still appears with appropriate hedging, and neither is dropped because of rank
+
+#### Scenario: Same news ranked differently per pass
+
+- **WHEN** a policy announcement ranks high in the industry pass but has no quantifiable earnings impact for a specific stock
+- **THEN** the industry section leads with it while the stock pass gives it lower emphasis in the affected entries
+
+---
+
+### Requirement: Batched collection with per-batch counts
+
+The guide SHALL split collection into five named batches, each naming the endpoints it covers and each reporting its own counts. Batch one SHALL cover the six cnyes category endpoints and report, per category, how many items were returned and how many of those were unread. Batch two SHALL cover the two TWSE datasets and report, per dataset, how many records fall inside the collection window. Batch three SHALL cover the six CTEE category feeds and report unread counts per category. Batch four SHALL cover the CNA finance, CNA domestic politics, CNA international, TechNews, and LTN feeds and report unread counts per source. Batch five SHALL cover the CNBC top stories feed and report its returned and unread counts.
+
+The five batches MAY run in parallel with one another, since they target independent hosts. Within batch two the two TWSE requests SHALL remain serial under the existing interval rule, because that limit applies per host rather than per batch. After all batches return, the guide SHALL require a consolidated table covering every source, and SHALL forbid starting judgement until that table is complete — an absent entry SHALL be treated as an unattempted source, not as an absence of news. A batch whose sources remain unreachable after the retry SHALL be recorded as failed in the consolidated table and handled under the source collection completeness gate: publication proceeds from what was collected, including when the failed batch is the primary source batch or batch five, and every missing source is listed in the run report.
+
+#### Scenario: Counts reported per batch
+
+- **WHEN** the agent runs the five batches concurrently
+- **THEN** each batch reports its own per-endpoint counts and judgement waits until all five have reported
+
+#### Scenario: Missing batch blocks judgement
+
+- **WHEN** the consolidated table lacks an entry for the CTEE batch
+- **THEN** judgement does not begin and the agent resolves the gap by fetching that batch or recording it as a failed source
+
+#### Scenario: Primary batch failure does not stop the run
+
+- **WHEN** the cnyes batch fails after its retry while the other batches returned successfully
+- **THEN** the agent composes and publishes the report from the remaining batches, lists cnyes in its run report, and the published report content discloses nothing about the outage
+
+#### Scenario: Foreign wire batch failure does not stop the run
+
+- **WHEN** the CNBC feed remains unreachable after one retry
+- **THEN** the agent publishes from the remaining batches and lists CNBC as a missing source in its run report
+
+---
+
 ### Requirement: Pinned source endpoints
 
 The guide SHALL pin every news source to a named list endpoint verified to be reachable and to yield full article text, and SHALL NOT direct the agent to discover sources from portal homepages. The pinned set SHALL be: cnyes category list API with the six categories tw_stock, headline, tech, tw_macro, cnyeshouse, and wd_stock, whose list response already carries full article content and stock tags so no detail-page fetch is made, with wd_stock feeding overview_md only; TWSE OpenAPI datasets t187ap04_L (material information) and t187ap05_L (monthly revenue) pulled whole and filtered by the collection window; CTEE rss_web livenews RSS for the six categories policy, stock, finance, industry, house, and tech, with article bodies fetched over plain HTTP and no headless browser; CNA finance RSS; CNA domestic politics RSS (feeds.feedburner.com/rsscna/politics) and CNA international RSS (feeds.feedburner.com/rsscna/intworld), feeding the politics pass; TechNews site feed; LTN business RSS; and CNBC top stories RSS at www.cnbc.com/id/100003114/device/rss/rss.html, with CNBC article bodies fetched over plain HTTP and subject to the foreign wire scope requirement. The guide SHALL NOT list WSJ Markets as a source, because its article pages sit behind a paywall and feed summaries alone cannot support judgement, and SHALL NOT list UDN as a source.

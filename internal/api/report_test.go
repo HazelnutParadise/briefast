@@ -458,3 +458,23 @@ func TestReportHandlerPoliticsRoundTripAndValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestReportHandlerKeepsEmptyPoliticsOnRead(t *testing.T) {
+	s, key, _, handler := setupHandler(t)
+	raw, err := json.Marshal(apiReport())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		t.Fatal(err)
+	}
+	payload["politics"] = []any{}
+	if w := request(t, handler, key.Token, payload); w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
+	}
+	w := readRequest(t, s, key.Token, "2026-08-07")
+	if !strings.Contains(w.Body.String(), `"politics":[]`) {
+		t.Fatalf("read body lost the empty politics list: %s", w.Body.String())
+	}
+}

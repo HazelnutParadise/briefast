@@ -19,7 +19,7 @@
 
 - `report-ingest-api`：新增 `politics` 驗證。
 - `report-viewing`：版面插入政治與政策章節。
-- `daily-brief-workflow`：第三輪判讀、新來源、外電用途、大盤判斷要衡量政治事件。
+- `daily-brief-workflow`：第三輪判讀、批次 4 新來源、外電與外國政治動向的去處、大盤判斷要衡量政治事件、同日重跑比對加入政治事件數。
 
 ## Impact
 

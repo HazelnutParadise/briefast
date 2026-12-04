@@ -739,7 +739,7 @@ func TestPoliticsSectionPlacementContentAndLegacyOmission(t *testing.T) {
 	}
 
 	value.Politics = []report.PoliticalEvent{}
-	if got := app.renderReport(&value, navToHistory, "", ""); !strings.Contains(got, `data-section="politics"`) || !strings.Contains(got, "今日無重大政治與政策事件") {
+	if got := app.renderReport(&value, navToHistory, "", ""); !strings.Contains(got, `data-section="politics"`) || !strings.Contains(got, `<p class="no-call">今日無重大政治與政策事件。</p>`) {
 		t.Error("empty politics list must render the section with its empty-state line")
 	}
 	value.Politics = nil

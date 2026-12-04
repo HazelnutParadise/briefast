@@ -26,7 +26,7 @@ type Report struct {
 	MarketOutlook *MarketOutlook `json:"market_outlook,omitempty"`
 	// Politics is nil for reports stored before the section existed; an
 	// empty list means the run found no material political or policy event.
-	Politics []PoliticalEvent `json:"politics,omitempty"`
+	Politics []PoliticalEvent `json:"politics,omitzero"`
 }
 
 // PoliticalEvent is an action or statement by a government, politician,
