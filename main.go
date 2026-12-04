@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"log"
 	"net/http"
@@ -9,7 +8,6 @@ import (
 
 	"github.com/HazelnutParadise/briefast/internal/admin"
 	briefapi "github.com/HazelnutParadise/briefast/internal/api"
-	"github.com/HazelnutParadise/briefast/internal/routinefire"
 	"github.com/HazelnutParadise/briefast/internal/seo"
 	"github.com/HazelnutParadise/briefast/internal/site"
 	"github.com/HazelnutParadise/briefast/internal/store"
@@ -71,7 +69,7 @@ func newHandler(s *store.Store) http.Handler {
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /assets/editorial-sectors-v1.webp", site.EditorialIllustrationHandler())
-	briefapi.Mount(mux, briefapi.Routes(s, public, routineHook(s)))
+	briefapi.Mount(mux, briefapi.Routes(s, public))
 	mux.Handle("GET /robots.txt", crawler.RobotsHandler())
 	mux.Handle("GET /sitemap.xml", crawler.SitemapHandler())
 	mux.Handle("/", home)
@@ -82,22 +80,6 @@ func newHandler(s *store.Store) http.Handler {
 	mux.HandleFunc("GET /conference", trailingSlash("/conference/"))
 	mux.HandleFunc("GET /admin", trailingSlash("/admin/"))
 	return mux
-}
-
-// routineHook fires the downstream routine after the day's first brief when
-// CLAUDE_INVESTMENT_RESEARCH_NEWS_ROUTINE_URL and CLAUDE_INVESTMENT_RESEARCH_NEWS_ROUTINE_TOKEN are both set.
-// The outcome goes to update_log, so it shows in /admin/ beside the ingest.
-func routineHook(s *store.Store) briefapi.PublishHook {
-	client := routinefire.New(routinefire.ConfigFromEnv(), func(ctx context.Context, action, date, detail string) {
-		log.Printf("%s %s %s", action, date, detail)
-		if err := s.AddUpdateLog(ctx, store.UpdateLog{KeyName: "routine-fire", ReportDate: date, Action: action, Detail: detail}); err != nil {
-			log.Printf("routine fire: write update_log: %v", err)
-		}
-	})
-	if client == nil {
-		return nil
-	}
-	return client
 }
 
 func trailingSlash(path string) http.HandlerFunc {

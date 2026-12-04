@@ -23,7 +23,6 @@ Briefast 的專案操作約定。任何 agent 動工前先讀完這份文件。
 - `internal/api/`：Bearer 驗證、原子 ingest、拒絕留痕、live update 通知；法說會三個端點在 conference.go。`routes.go` 是所有 `/api` 端點的唯一路由表，`GET /api` 總覽與 `GET /api/openapi.json` 都由它產生；每個 JSON 回應經 `writeJSON` 附上 `guide` 提示。
 - `internal/guide/`：每日晨報流程說明。`internal/dedup/`：去重用的網址、文字指紋與相似度。`internal/txnight/`：期交所 TX CSV 夜盤解析。
 - `internal/site/`：首頁、歷史頁、固定五區塊與 FT 系規線版面；法說會區塊與報告頁在 conference.go。
-- `internal/routinefire/`：台北今天的晨報第一次發布後，在背景呼叫下游 Claude Code 排程的 `/fire`，結果寫 update_log。
 - `internal/admin/`：後台登入、明文 key 建立／檢視／撤銷、更新紀錄。
 
 ## 必用 skill
@@ -40,7 +39,7 @@ Briefast 的專案操作約定。任何 agent 動工前先讀完這份文件。
 - 同日報告採全量覆寫；report upsert 與 `ingest_ok` log 必須在同一 transaction。
 - 法說會以 (symbol, held_on) 為鍵；brief 重送只覆寫 brief 欄位、不動結算欄位，結算只寫結算欄位並由伺服器依存好的 prediction 算 outcome（持平算落空、none 不計）。首頁「近期法說會」只在首頁、只在有 held_on >= 台北今天的場次時出現，歷史檢視不渲染。
 - API 每次都從 SQLite 查 key 狀態，撤銷必須立即生效；401 與 400 也要寫 update_log。
-- `syralit.toml` 是進版控的非機密設定，不含 `[secrets]` 區段。它會包進容器映像，不在部署期掛載。機密與部署變數（`BRIEFAST_ADMIN_PASSWORD`、`BRIEFAST_SITE_URL`、`CLAUDE_INVESTMENT_RESEARCH_NEWS_ROUTINE_URL`、`CLAUDE_INVESTMENT_RESEARCH_NEWS_ROUTINE_TOKEN`、`BRIEFAST_PORT`、`BRIEFAST_DATA`）放 repo 根目錄的 `.env`，該檔不進版控，鍵名見 `.env.example`。Compose 會自動讀 `.env`；本機跑 Go 要先自行載入。
+- `syralit.toml` 是進版控的非機密設定，不含 `[secrets]` 區段。它會包進容器映像，不在部署期掛載。機密與部署變數（`BRIEFAST_ADMIN_PASSWORD`、`BRIEFAST_SITE_URL`、`BRIEFAST_PORT`、`BRIEFAST_DATA`）放 repo 根目錄的 `.env`，該檔不進版控，鍵名見 `.env.example`。Compose 會自動讀 `.env`；本機跑 Go 要先自行載入。
 - API key 依已定案需求明文保存並可重複檢視。不得在 log、錯誤訊息或文件範例洩漏真實 token。
 - 文件語言標示由 `syralit.toml` 的 `lang` 提供，三個 Syralit app 共用。
 - 公開頁每頁不同的 head 中繼資料（title、description、canonical、Open Graph）由 `internal/seo` 的 `DocumentFunc` 產生，在 shell 渲染前由框架呼叫，首頁與歷史頁各掛一份，後台不掛所以沒有中繼資料。不要再引入攔截並改寫回應的中介軟體。
