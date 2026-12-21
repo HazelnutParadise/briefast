@@ -330,8 +330,8 @@ func (s *Site) renderTrends(trends *report.TrendInsights) string {
 		return ""
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, `<section class="section" data-section="trends"><div class="section-head"><h2>近期趨勢洞察</h2><span class="note">回看 %s 到 %s 共 %d 份晨報，整理反覆出現的走向與接下來可能的變化</span></div><div class="trends">`,
-		html.EscapeString(shortDate(trends.LookbackFrom)), html.EscapeString(shortDate(trends.LookbackTo)), trends.ReportCount)
+	fmt.Fprintf(&b, `<section class="section" data-section="trends"><div class="section-head"><h2>近期趨勢洞察</h2><span class="note">整理最近 %d 個交易日（%s 到 %s）一再出現的走向，以及接下來可能怎麼變</span></div><div class="trends">`,
+		trends.ReportCount, html.EscapeString(shortDate(trends.LookbackFrom)), html.EscapeString(shortDate(trends.LookbackTo)))
 	for _, group := range trendKinds {
 		var items []report.TrendInsight
 		for _, item := range trends.Items {

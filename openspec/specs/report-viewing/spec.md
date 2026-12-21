@@ -411,7 +411,7 @@ The report page SHALL render the politics field as a section titled 政治與政
 
 ### Requirement: Recent trends section display
 
-When a report carries a trends field with at least one item, the report page SHALL render a section titled 近期趨勢洞察 whose note states the look-back start and end dates and the number of reports read. Items SHALL be grouped by kind in the fixed order 持續趨勢 (persistent), 隱含趨勢 (hidden), 延後發酵 (delayed), 延續或轉折預估 (outlook); each item SHALL show its title and its rendered detail_md. A kind without items SHALL render no heading. When the field is absent the section SHALL NOT be rendered and no placeholder SHALL appear. Styling SHALL be defined in application code.
+When a report carries a trends field with at least one item, the report page SHALL render a section titled 近期趨勢洞察 whose note states, in trading days, how many days were looked back and their start and end dates. Items SHALL be grouped by kind in the fixed order 持續趨勢 (persistent), 隱含趨勢 (hidden), 延後發酵 (delayed), 延續或轉折預估 (outlook); each item SHALL show its title and its rendered detail_md. A kind without items SHALL render no heading. When the field is absent the section SHALL NOT be rendered and no placeholder SHALL appear. Styling SHALL be defined in application code.
 
 #### Scenario: Trends grouped in fixed order
 

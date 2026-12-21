@@ -786,7 +786,7 @@ func TestTrendInsightsSection(t *testing.T) {
 	value := fullReport("2026-08-07")
 	value.Trends = &report.TrendInsights{LookbackFrom: "2026-07-24", LookbackTo: "2026-08-06", ReportCount: 10, Items: []report.TrendInsight{
 		{Kind: report.TrendOutlook, Title: "記憶體漲價可能延續到下季", DetailMD: "若下次合約價仍漲則延續"},
-		{Kind: report.TrendPersistent, Title: "外資連續賣超權值股", DetailMD: "10 份裡有 7 份提到"},
+		{Kind: report.TrendPersistent, Title: "外資連續賣超權值股", DetailMD: "最近 10 個交易日有 7 天提到"},
 		{Kind: report.TrendDelayed, Title: "關稅新制下週生效", DetailMD: "7/30 公布，8/11 生效"},
 	}}
 	saveReport(t, s, value)
@@ -795,7 +795,7 @@ func TestTrendInsightsSection(t *testing.T) {
 			at := sy.NewAppTest(page)
 			at.Run()
 			got := renderedHTML(t, at)
-			for _, want := range []string{"近期趨勢洞察", "回看 7/24 到 8/6 共 10 份晨報", "持續趨勢", "延後發酵", "延續或轉折預估", "外資連續賣超權值股", "10 份裡有 7 份提到"} {
+			for _, want := range []string{"近期趨勢洞察", "整理最近 10 個交易日（7/24 到 8/6）", "持續趨勢", "延後發酵", "延續或轉折預估", "外資連續賣超權值股", "最近 10 個交易日有 7 天提到"} {
 				if !strings.Contains(got, want) {
 					t.Errorf("missing %q", want)
 				}

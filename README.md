@@ -29,7 +29,7 @@ flowchart LR
   "headline": "美股收紅開盤氣氛偏多，看漲：台積電、緯創",
   "overview_md": "盤前總覽 markdown",
   "market_outlook": {"direction": "up", "summary_md": "- 開盤：可能開高。美股收紅，台指期夜盤也偏多。\n- 收盤：偏多。新聞與前一交易日籌碼都偏多。\n- 要小心：權值股若轉弱，判斷要調整。"},
-  "trends": {"lookback_from": "2026-07-24", "lookback_to": "2026-08-06", "report_count": 10, "items": [{"kind": "persistent", "title": "AI 伺服器題材連兩週撐住電子股", "detail_md": "10 份裡有 7 份放在科技類第一則。"}, {"kind": "outlook", "title": "題材可能延續，但要看下月營收", "detail_md": "若 8 月營收延續成長，這波可能撐到下一季。"}]},
+  "trends": {"lookback_from": "2026-07-24", "lookback_to": "2026-08-06", "report_count": 10, "items": [{"kind": "persistent", "title": "AI 伺服器題材連兩週撐住電子股", "detail_md": "最近 10 個交易日有 7 天是科技類第一則新聞。"}, {"kind": "outlook", "title": "題材可能延續，但要看下月營收", "detail_md": "若 8 月營收延續成長，這波可能撐到下一季。"}]},
   "watch_md": "- 今日觀察 markdown 條列",
   "calls": {
     "short_bull": [{"symbol": "2330", "name": "台積電", "reason": "一句理由"}],
