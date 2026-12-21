@@ -28,7 +28,8 @@ flowchart LR
   "date": "2026-08-07",
   "headline": "美股收紅開盤氣氛偏多，看漲：台積電、緯創",
   "overview_md": "盤前總覽 markdown",
-  "market_outlook": {"direction": "up", "summary_md": "開盤受美股收紅與臺指期夜盤偏多影響，傾向在前收上方開出；收盤方向由新聞與前一交易日籌碼偏多支撐，仍須留意相反訊號。"},
+  "market_outlook": {"direction": "up", "summary_md": "- 開盤：可能開高。美股收紅，台指期夜盤也偏多。\n- 收盤：偏多。新聞與前一交易日籌碼都偏多。\n- 要小心：權值股若轉弱，判斷要調整。"},
+  "trends": {"lookback_from": "2026-07-24", "lookback_to": "2026-08-06", "report_count": 10, "items": [{"kind": "persistent", "title": "AI 伺服器題材連兩週撐住電子股", "detail_md": "10 份裡有 7 份放在科技類第一則。"}, {"kind": "outlook", "title": "題材可能延續，但要看下月營收", "detail_md": "若 8 月營收延續成長，這波可能撐到下一季。"}]},
   "watch_md": "- 今日觀察 markdown 條列",
   "calls": {
     "short_bull": [{"symbol": "2330", "name": "台積電", "reason": "一句理由"}],
@@ -60,7 +61,7 @@ flowchart LR
 }
 ```
 
-`market_outlook` 在新每日報告中只填 `direction`（`up`、`down`、`range`、`uncertain`）與非空白 `summary_md`，不填 `trajectory_md` 與 `trajectory_chart`。`summary_md` 分別判斷開盤傾向與收盤方向並交代依據，兩者各自依證據獨立判斷，任一階段證據不足只影響該階段，不影響另一方。方向判斷以報告日加權指數收盤相對前一交易日收盤為準。舊欄位仍相容：舊報告的 `trajectory_md` 走勢文字與 `trajectory_chart`（其 `open`、`midday`、`close` 各用 `above`、`near`、`below` 表示相對前收的定性位置；圖示不代表點位或漲跌幅）照原樣儲存、讀回與顯示，舊報告也可省略圖、走勢文字或整個預測，API 對這些欄位的驗證不變。`politics` 列出時間窗口內政府、政治人物、國會或監管機關可能影響台股的行動與表態，每個事件的 `headline`、`summary_md`、`impact_md`（可能受影響的台股產業或個股）不得為空白，`sources` 至少一個且都要有 URL。新報告一律帶這個欄位，沒有事件就填 `[]`；舊報告沒有這個欄位仍可讀取，前台不顯示該區塊。`stock_news[].call` 只接受 `short_bull`、`short_bear`、`long_bull`、`long_bear`、`none`。日期必須是有效的 `YYYY-MM-DD`；`headline`、`overview_md`、`watch_md` 不得為空；每個 source 必須有 URL；四個 calls 清單中的每個 symbol 必須在 `stock_news` 有對應條目。`none` 代表有重大新聞但方向不明，不得放進 calls 清單，前台也不顯示多空標籤。
+`market_outlook` 在新每日報告中只填 `direction`（`up`、`down`、`range`、`uncertain`）與非空白 `summary_md`，不填 `trajectory_md` 與 `trajectory_chart`。`summary_md` 分別判斷開盤傾向與收盤方向並交代依據，兩者各自依證據獨立判斷，任一階段證據不足只影響該階段，不影響另一方。方向判斷以報告日加權指數收盤相對前一交易日收盤為準。舊欄位仍相容：舊報告的 `trajectory_md` 走勢文字與 `trajectory_chart`（其 `open`、`midday`、`close` 各用 `above`、`near`、`below` 表示相對前收的定性位置；圖示不代表點位或漲跌幅）照原樣儲存、讀回與顯示，舊報告也可省略圖、走勢文字或整個預測，API 對這些欄位的驗證不變。`politics` 列出時間窗口內政府、政治人物、國會或監管機關可能影響台股的行動與表態，每個事件的 `headline`、`summary_md`、`impact_md`（可能受影響的台股產業或個股）不得為空白，`sources` 至少一個且都要有 URL。新報告一律帶這個欄位，沒有事件就填 `[]`；舊報告沒有這個欄位仍可讀取，前台不顯示該區塊。`trends` 是回看前幾個交易日報告後的趨勢洞察（選填，舊報告沒有）：`lookback_from`、`lookback_to` 是讀到的最早與最晚報告日期（`lookback_to` 必須早於報告日期），`report_count` 至少 1，`items` 至少一條，每條的 `kind` 只接受 `persistent`（持續趨勢）、`hidden`（隱含趨勢）、`delayed`（延後發酵）、`outlook`（延續或轉折預估），`title` 與 `detail_md` 不得空白。前台依這四類固定順序顯示在「近期趨勢洞察」區塊。`stock_news[].call` 只接受 `short_bull`、`short_bear`、`long_bull`、`long_bear`、`none`。日期必須是有效的 `YYYY-MM-DD`；`headline`、`overview_md`、`watch_md` 不得為空；每個 source 必須有 URL；四個 calls 清單中的每個 symbol 必須在 `stock_news` 有對應條目。`none` 代表有重大新聞但方向不明，不得放進 calls 清單，前台也不顯示多空標籤。
 
 呼叫範例：
 

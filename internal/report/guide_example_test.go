@@ -64,6 +64,9 @@ func TestGuideDailyReportExampleValidatesMarketOutlook(t *testing.T) {
 	if len(r.Politics) == 0 {
 		t.Fatal("daily report example must show a politics event")
 	}
+	if r.Trends == nil || len(r.Trends.Items) == 0 {
+		t.Fatal("daily report example must show trend insights")
+	}
 	if r.MarketOutlook.TrajectoryMD != nil || r.MarketOutlook.TrajectoryChart != nil {
 		t.Fatal("daily report example must omit intraday trajectory fields")
 	}
@@ -108,6 +111,9 @@ func TestReadmeReportExampleValidates(t *testing.T) {
 	}
 	if len(r.Politics) == 0 {
 		t.Fatal("README example must show a politics event")
+	}
+	if r.Trends == nil || len(r.Trends.Items) == 0 {
+		t.Fatal("README example must show trend insights")
 	}
 	if r.MarketOutlook.TrajectoryMD != nil || r.MarketOutlook.TrajectoryChart != nil {
 		t.Fatal("README example must omit intraday trajectory fields")

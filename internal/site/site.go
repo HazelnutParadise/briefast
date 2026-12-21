@@ -160,11 +160,13 @@ func (s *Site) renderReport(r *report.Report, nav, notice, conferences string) s
 	b.WriteString(`<details class="overview-details"><summary>閱讀盤前總覽</summary><div class="standfirst md">`)
 	b.WriteString(s.markdown(r.OverviewMD))
 	b.WriteString(`</div></details>`)
-	b.WriteString(s.renderMarketOutlook(r.MarketOutlook))
 	b.WriteString(`</article>`)
-	b.WriteString(`<aside class="watch" data-section="watch"><h2>今日觀察</h2><div class="md">`)
+	b.WriteString(`<aside class="lead-side">`)
+	b.WriteString(s.renderMarketOutlook(r.MarketOutlook))
+	b.WriteString(`<div class="watch side-block" data-section="watch"><h2>今日觀察</h2><div class="md">`)
 	b.WriteString(s.markdown(r.WatchMD))
-	b.WriteString(`</div></aside></section>`)
+	b.WriteString(`</div></div></aside></section>`)
+	b.WriteString(s.renderTrends(r.Trends))
 	b.WriteString(s.renderPolitics(r.Politics))
 	b.WriteString(renderCalls(r.Calls))
 	b.WriteString(conferences)
@@ -189,7 +191,7 @@ func (s *Site) renderMarketOutlook(outlook *report.MarketOutlook) string {
 		label = "震盪"
 	}
 	var b strings.Builder
-	b.WriteString(`<div class="market-outlook"><div class="market-outlook-head"><h3>今日大盤走勢預測</h3><strong class="market-direction ` + tone + `">` + label + `</strong></div>`)
+	b.WriteString(`<div class="market-outlook side-block" data-section="outlook"><h2>今日大盤走勢預測</h2><strong class="market-direction ` + tone + `">` + label + `</strong>`)
 	if outlook.TrajectoryChart != nil {
 		b.WriteString(renderMarketTrajectoryChart(outlook.TrajectoryChart, tone))
 	}
@@ -314,6 +316,42 @@ func (s *Site) renderIndustries(industries []report.Industry) string {
 	return b.String()
 }
 
+var trendKinds = []struct{ kind, label string }{
+	{report.TrendPersistent, "持續趨勢"},
+	{report.TrendHidden, "隱含趨勢"},
+	{report.TrendDelayed, "延後發酵"},
+	{report.TrendOutlook, "延續或轉折預估"},
+}
+
+// renderTrends groups the look-back insights by kind in a fixed order. Reports
+// without the field render nothing, so older reports keep their layout.
+func (s *Site) renderTrends(trends *report.TrendInsights) string {
+	if trends == nil || len(trends.Items) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, `<section class="section" data-section="trends"><div class="section-head"><h2>近期趨勢洞察</h2><span class="note">回看 %s 到 %s 共 %d 份晨報，整理反覆出現的走向與接下來可能的變化</span></div><div class="trends">`,
+		html.EscapeString(shortDate(trends.LookbackFrom)), html.EscapeString(shortDate(trends.LookbackTo)), trends.ReportCount)
+	for _, group := range trendKinds {
+		var items []report.TrendInsight
+		for _, item := range trends.Items {
+			if item.Kind == group.kind {
+				items = append(items, item)
+			}
+		}
+		if len(items) == 0 {
+			continue
+		}
+		fmt.Fprintf(&b, `<div class="trend-group trend-%s"><h3>%s</h3><ul>`, group.kind, group.label)
+		for _, item := range items {
+			fmt.Fprintf(&b, `<li><strong class="trend-title">%s</strong><div class="md trend-detail">%s</div></li>`, html.EscapeString(item.Title), s.markdown(item.DetailMD))
+		}
+		b.WriteString(`</ul></div>`)
+	}
+	b.WriteString(`</div></section>`)
+	return b.String()
+}
+
 // renderPolitics omits the section for reports stored before it existed (nil)
 // and shows an empty-state line when the run found no material event.
 func (s *Site) renderPolitics(events []report.PoliticalEvent) string {
@@ -326,7 +364,7 @@ func (s *Site) renderPolitics(events []report.PoliticalEvent) string {
 		b.WriteString(`<p class="no-call">今日無重大政治與政策事件。</p>`)
 	}
 	for _, event := range events {
-		fmt.Fprintf(&b, `<article class="news-entry politics-event"><div class="news-id"><h3 class="event-headline">%s</h3></div><div class="news-body md">`, html.EscapeString(event.Headline))
+		fmt.Fprintf(&b, `<article class="news-entry politics-event"><div class="news-id"><h3 class="news-headline">%s</h3></div><div class="news-body md">`, html.EscapeString(event.Headline))
 		b.WriteString(s.markdown(event.SummaryMD))
 		b.WriteString(`<div class="entry-watch"><span class="entry-watch-label">可能影響</span><div class="md">` + s.markdown(event.ImpactMD) + `</div></div>`)
 		b.WriteString(renderSources(event.Sources))
@@ -360,11 +398,11 @@ func (s *Site) renderStockNews(news []report.StockNews) string {
 		b.WriteString(`<p>今日無個股新聞詳情。</p>`)
 	}
 	for _, item := range news {
-		fmt.Fprintf(&b, `<article class="news-entry" id="n-%s"><div class="news-id"><div class="stock">%s<span class="code">%s</span></div>`, url.PathEscape(item.Symbol), html.EscapeString(item.Name), html.EscapeString(item.Symbol))
-		fmt.Fprintf(&b, `<h3 class="stock-headline">%s</h3>`, html.EscapeString(item.Headline))
+		fmt.Fprintf(&b, `<article class="news-entry" id="n-%s"><div class="news-id"><div class="news-meta"><div class="stock">%s<span class="code">%s</span></div>`, url.PathEscape(item.Symbol), html.EscapeString(item.Name), html.EscapeString(item.Symbol))
 		if label, class, triangle := callPresentation(item.Call); label != "" {
 			fmt.Fprintf(&b, `<span class="tag %s"><span class="tri %s"></span>%s</span>`, class, triangle, label)
 		}
+		fmt.Fprintf(&b, `</div><h3 class="news-headline stock-headline">%s</h3>`, html.EscapeString(item.Headline))
 		b.WriteString(`</div><div class="news-body md">`)
 		b.WriteString(s.markdown(item.SummaryMD))
 		b.WriteString(s.renderEntryWatch(item.WatchMD))
