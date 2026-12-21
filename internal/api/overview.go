@@ -134,6 +134,12 @@ func schemas() map[string]any {
 			}, "symbol", "name", "call", "headline", "summary_md", "watch_md", "sources")),
 			"generated_at":   map[string]any{"type": "string", "format": "date-time"},
 			"market_outlook": map[string]any{"type": "object"},
+			"trends": object(map[string]any{
+				"lookback_from": dateSchema(), "lookback_to": dateSchema(), "report_count": map[string]any{"type": "integer", "minimum": 1},
+				"items": array(object(map[string]any{
+					"kind": enum("persistent", "hidden", "delayed", "outlook"), "title": str(), "detail_md": str(),
+				}, "kind", "title", "detail_md")),
+			}, "lookback_from", "lookback_to", "report_count", "items"),
 			"politics": array(object(map[string]any{
 				"headline": str(), "summary_md": str(), "impact_md": str(), "sources": array(source),
 			}, "headline", "summary_md", "impact_md", "sources")),

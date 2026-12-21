@@ -326,3 +326,32 @@ func TestReportValidatePolitics(t *testing.T) {
 		})
 	}
 }
+
+func TestTrendInsightsValidation(t *testing.T) {
+	base := func() Report {
+		return Report{Date: "2026-08-07", Headline: "h", OverviewMD: "o", WatchMD: "w", GeneratedAt: "2026-08-07T07:50:00+08:00"}
+	}
+	good := base()
+	good.Trends = &TrendInsights{LookbackFrom: "2026-07-24", LookbackTo: "2026-08-06", ReportCount: 10, Items: []TrendInsight{{Kind: TrendHidden, Title: "t", DetailMD: "d"}}}
+	if errs := good.Validate(); len(errs) != 0 {
+		t.Fatalf("valid trends rejected: %v", errs)
+	}
+	cases := map[string]func(*TrendInsights){
+		"bad kind":                   func(tr *TrendInsights) { tr.Items[0].Kind = "rumor" },
+		"blank title":                func(tr *TrendInsights) { tr.Items[0].Title = " " },
+		"blank detail":               func(tr *TrendInsights) { tr.Items[0].DetailMD = "" },
+		"no items":                   func(tr *TrendInsights) { tr.Items = nil },
+		"zero count":                 func(tr *TrendInsights) { tr.ReportCount = 0 },
+		"reversed window":            func(tr *TrendInsights) { tr.LookbackFrom = "2026-08-06"; tr.LookbackTo = "2026-07-24" },
+		"window reaches report date": func(tr *TrendInsights) { tr.LookbackTo = "2026-08-07" },
+		"bad date":                   func(tr *TrendInsights) { tr.LookbackFrom = "2026-13-01" },
+	}
+	for name, mutate := range cases {
+		value := base()
+		value.Trends = &TrendInsights{LookbackFrom: "2026-07-24", LookbackTo: "2026-08-06", ReportCount: 10, Items: []TrendInsight{{Kind: TrendHidden, Title: "t", DetailMD: "d"}}}
+		mutate(value.Trends)
+		if errs := value.Validate(); len(errs) == 0 {
+			t.Errorf("%s: expected a validation error", name)
+		}
+	}
+}

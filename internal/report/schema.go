@@ -27,6 +27,32 @@ type Report struct {
 	// Politics is nil for reports stored before the section existed; an
 	// empty list means the run found no material political or policy event.
 	Politics []PoliticalEvent `json:"politics,omitzero"`
+	// Trends is nil for reports stored before the section existed, and for
+	// runs that found no earlier report to look back on.
+	Trends *TrendInsights `json:"trends,omitempty"`
+}
+
+// Trend insight kinds, rendered in this order.
+const (
+	TrendPersistent = "persistent" // 持續趨勢：連續幾天都出現的走向
+	TrendHidden     = "hidden"     // 隱含趨勢：單日報告沒寫明、合起來才看得出的走向
+	TrendDelayed    = "delayed"    // 延後發酵：過去的事件今天或之後才影響市場
+	TrendOutlook    = "outlook"    // 延續或轉折預估
+)
+
+// TrendInsights summarises what the run found when it re-read the reports of
+// the preceding trading days.
+type TrendInsights struct {
+	LookbackFrom string         `json:"lookback_from"`
+	LookbackTo   string         `json:"lookback_to"`
+	ReportCount  int            `json:"report_count"`
+	Items        []TrendInsight `json:"items"`
+}
+
+type TrendInsight struct {
+	Kind     string `json:"kind"`
+	Title    string `json:"title"`
+	DetailMD string `json:"detail_md"`
 }
 
 // PoliticalEvent is an action or statement by a government, politician,
@@ -182,6 +208,9 @@ func (r Report) Validate() []string {
 			}
 		}
 	}
+	if trends := r.Trends; trends != nil {
+		errs = append(errs, trends.validate(r.Date)...)
+	}
 	for i, industry := range r.Industries {
 		if len(industry.Events) == 0 {
 			errs = append(errs, fmt.Sprintf("industries[%d].events 不得為空", i))
@@ -237,6 +266,48 @@ func (r Report) Validate() []string {
 		}
 	}
 	return errs
+}
+
+func (t TrendInsights) validate(reportDate string) []string {
+	errs := make([]string, 0)
+	if !validDate(t.LookbackFrom) || !validDate(t.LookbackTo) {
+		errs = append(errs, "trends.lookback_from 與 trends.lookback_to 必須是有效的 YYYY-MM-DD 日期")
+	} else {
+		if t.LookbackFrom > t.LookbackTo {
+			errs = append(errs, "trends.lookback_from 不得晚於 trends.lookback_to")
+		}
+		if validDate(reportDate) && t.LookbackTo >= reportDate {
+			errs = append(errs, "trends.lookback_to 必須早於報告日期")
+		}
+	}
+	if t.ReportCount < 1 {
+		errs = append(errs, "trends.report_count 至少為 1")
+	}
+	if len(t.Items) == 0 {
+		errs = append(errs, "trends.items 至少要有一條洞察")
+	}
+	for i, item := range t.Items {
+		if !ValidTrendKind(item.Kind) {
+			errs = append(errs, fmt.Sprintf("trends.items[%d].kind 必須是 persistent、hidden、delayed 或 outlook", i))
+		}
+		if strings.TrimSpace(item.Title) == "" {
+			errs = append(errs, fmt.Sprintf("trends.items[%d].title 不得為空", i))
+		}
+		if strings.TrimSpace(item.DetailMD) == "" {
+			errs = append(errs, fmt.Sprintf("trends.items[%d].detail_md 不得為空", i))
+		}
+	}
+	return errs
+}
+
+// ValidTrendKind reports whether kind is one of the four trend insight kinds.
+func ValidTrendKind(kind string) bool {
+	switch kind {
+	case TrendPersistent, TrendHidden, TrendDelayed, TrendOutlook:
+		return true
+	default:
+		return false
+	}
 }
 
 func validCall(call string) bool {

@@ -69,15 +69,21 @@ func TestStockHeadlineRendersOnlyInIdentificationArea(t *testing.T) {
 	if strings.Contains(body, "擴產提前支撐短線交付") {
 		t.Errorf("stock headline leaked into body: %s", body)
 	}
-	if stock, headline, tag := strings.Index(identity, "短多股"), strings.Index(identity, "擴產提前支撐短線交付"), strings.Index(identity, "短期看漲"); stock < 0 || headline <= stock || tag <= headline {
-		t.Errorf("stock name, headline, and tag are out of order: %s", identity)
+	// The stock and its tag share one row; the headline takes its own
+	// full-width row beneath them, above the body.
+	if stock, tag, headline := strings.Index(identity, "短多股"), strings.Index(identity, "短期看漲"), strings.Index(identity, "擴產提前支撐短線交付"); stock < 0 || tag <= stock || headline <= tag {
+		t.Errorf("stock name, tag, and headline are out of order: %s", identity)
+	}
+	meta := identity[:strings.Index(identity, "</div><h3")]
+	if strings.Contains(meta, "擴產提前支撐短線交付") {
+		t.Errorf("headline must sit outside the stock row: %s", identity)
 	}
 }
 
 func TestHeadlineStylesCreateHierarchyWithoutDecorativeBoxes(t *testing.T) {
 	for _, want := range []string{
 		`.event-headline{font-family:var(--serif);font-size:17px;font-weight:700`,
-		`.stock-headline{font-family:var(--serif);font-size:16px;font-weight:600`,
+		`.news-headline{font-family:var(--serif);font-size:20px;font-weight:700`,
 		`.industry-event{margin:0 0 22px}`,
 	} {
 		if !strings.Contains(styles, want) {
@@ -745,5 +751,95 @@ func TestPoliticsSectionPlacementContentAndLegacyOmission(t *testing.T) {
 	value.Politics = nil
 	if got := app.renderReport(&value, navToHistory, "", ""); strings.Contains(got, `data-section="politics"`) || strings.Contains(got, "政治與政策") {
 		t.Error("legacy report without politics must not render the section")
+	}
+}
+
+// News entries stack the title row above the body instead of splitting them
+// into two columns, at every width.
+func TestNewsEntriesStackTitleAboveBody(t *testing.T) {
+	if !strings.Contains(styles, `.news-entry{padding:24px 0;border-bottom:1px solid var(--rule)}`) {
+		t.Error("news entry must be a single stacked block")
+	}
+	if strings.Contains(styles, `.news-entry{display:grid`) || strings.Contains(styles, `.news-entry{grid-template-columns`) {
+		t.Error("news entry must not split title and body into columns")
+	}
+}
+
+func TestMarketOutlookSitsInSideColumnAboveWatch(t *testing.T) {
+	_, app := setupSite(t)
+	value := fullReport("2026-08-07")
+	value.MarketOutlook = &report.MarketOutlook{Direction: report.MarketUp, SummaryMD: "- 開盤可能偏高"}
+	got := app.renderReport(&value, navToHistory, "", "")
+	mainEnd := strings.Index(got, `</article><aside class="lead-side">`)
+	outlook := strings.Index(got, `data-section="outlook"`)
+	watch := strings.Index(got, `data-section="watch"`)
+	if mainEnd < 0 || !(mainEnd < outlook && outlook < watch) {
+		t.Errorf("outlook must open the side column above today's watch: main end %d, outlook %d, watch %d", mainEnd, outlook, watch)
+	}
+	if !strings.Contains(got, `<h2>今日大盤走勢預測</h2>`) || !strings.Contains(styles, `.market-outlook h2,.watch h2{`) {
+		t.Error("outlook heading must use the same heading style as today's watch")
+	}
+}
+
+func TestTrendInsightsSection(t *testing.T) {
+	s, app := setupSite(t)
+	value := fullReport("2026-08-07")
+	value.Trends = &report.TrendInsights{LookbackFrom: "2026-07-24", LookbackTo: "2026-08-06", ReportCount: 10, Items: []report.TrendInsight{
+		{Kind: report.TrendOutlook, Title: "記憶體漲價可能延續到下季", DetailMD: "若下次合約價仍漲則延續"},
+		{Kind: report.TrendPersistent, Title: "外資連續賣超權值股", DetailMD: "最近 10 個交易日有 7 天提到"},
+		{Kind: report.TrendDelayed, Title: "關稅新制下週生效", DetailMD: "7/30 公布，8/11 生效"},
+	}}
+	saveReport(t, s, value)
+	for name, page := range map[string]func(){"home": app.Home, "history": func() { app.HistoryPage(1, value.Date) }} {
+		t.Run(name, func(t *testing.T) {
+			at := sy.NewAppTest(page)
+			at.Run()
+			got := renderedHTML(t, at)
+			for _, want := range []string{"近期趨勢洞察", "整理最近 10 個交易日（7/24 到 8/6）", "持續趨勢", "延後發酵", "延續或轉折預估", "外資連續賣超權值股", "最近 10 個交易日有 7 天提到"} {
+				if !strings.Contains(got, want) {
+					t.Errorf("missing %q", want)
+				}
+			}
+			if strings.Contains(got, "隱含趨勢") {
+				t.Error("a kind without items must not render its heading")
+			}
+			persistent, delayed, outlook := strings.Index(got, "持續趨勢"), strings.Index(got, "延後發酵"), strings.Index(got, "延續或轉折預估")
+			if !(persistent < delayed && delayed < outlook) {
+				t.Error("trend groups must follow the fixed kind order")
+			}
+			watch, trends, calls := strings.Index(got, `data-section="watch"`), strings.Index(got, `data-section="trends"`), strings.Index(got, `data-section="calls"`)
+			if !(watch < trends && trends < calls) {
+				t.Errorf("trends section at %d, want between watch %d and calls %d", trends, watch, calls)
+			}
+		})
+	}
+	value.Trends = nil
+	if got := app.renderReport(&value, navToHistory, "", ""); strings.Contains(got, `data-section="trends"`) || strings.Contains(got, "近期趨勢洞察") {
+		t.Error("report without trends must not render the section")
+	}
+}
+
+// Fixed outlook headings render on their own line with the text beneath.
+func TestMarketOutlookLabelsBecomeHeadings(t *testing.T) {
+	_, app := setupSite(t)
+	value := fullReport("2026-08-07")
+	value.MarketOutlook = &report.MarketOutlook{Direction: report.MarketUp, SummaryMD: "- 開盤：可能開高。\n- 收盤：偏多，外資買超。\n- 看法可能改變：大型股走弱就沒有明顯方向。"}
+	got := app.renderReport(&value, navToHistory, "", "")
+	for _, want := range []string{
+		`<h3 class="outlook-point-label">開盤</h3><div class="md"><p>可能開高。</p>`,
+		`<h3 class="outlook-point-label">收盤</h3>`,
+		`<h3 class="outlook-point-label">看法可能改變</h3><div class="md"><p>大型股走弱就沒有明顯方向。</p>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if strings.Contains(got, "開盤：") || strings.Contains(got, "<li>") && strings.Contains(got, "可能開高") && strings.Contains(got, "<li>可能開高") {
+		t.Error("label must not stay inline with a colon")
+	}
+
+	value.MarketOutlook.SummaryMD = "開盤可能偏高，收盤偏多。"
+	if got := app.renderReport(&value, navToHistory, "", ""); !strings.Contains(got, "判斷依據") || strings.Contains(got, "outlook-point") {
+		t.Error("free-form summaries keep the single explanation block")
 	}
 }
