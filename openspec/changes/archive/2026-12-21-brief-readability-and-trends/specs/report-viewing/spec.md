@@ -38,6 +38,8 @@ The report page SHALL render exactly five fixed content sections in this order: 
 
 The homepage and dated report view SHALL display an available daily market outlook in the lead's side column, above today's watch, with a heading styled the same as the today's-watch heading, a fixed label, localized direction, and rendered explanatory text. When `trajectory_chart` exists, both views SHALL render a three-stage qualitative path diagram after the direction and before the `trajectory_md` text. The diagram SHALL directly label opening, intraday, and closing levels relative to the preceding close, visibly identify itself as a scenario rather than index points, and expose an equivalent text description without hover or interaction. When `trajectory_md` exists, both views SHALL label and render it before the explanation. Bullish direction SHALL use Taiwan-market red, bearish direction SHALL use green, and `range` and `uncertain` SHALL use neutral styling. When a stored report has no outlook, neither view SHALL show an empty outlook block; when it has no trajectory or chart, neither view SHALL show an empty label or placeholder. The five fixed sections SHALL keep their existing order.
 
+When every line of the outlook summary opens with one of the fixed labels 開盤, 收盤, 要小心, 看法可能改變 or 政治面 followed by a full-width colon, both views SHALL show each label as its own heading line with its text beneath, in place of the explanation label; otherwise the summary SHALL render as one explanation block.
+
 #### Scenario: Outlook chart and trajectory on both report views
 
 - **WHEN** a report has an `up` outlook, `trajectory_chart` with `open: "above"`, `midday: "near"`, `close: "above"`, and a nonblank trajectory, and a visitor opens the homepage or dated history page
@@ -52,6 +54,11 @@ The homepage and dated report view SHALL display an available daily market outlo
 
 - **WHEN** a stored report has direction and summary but no `trajectory_md` or `trajectory_chart`
 - **THEN** both views render the direction and explanation without a trajectory or chart placeholder
+
+#### Scenario: Labelled outlook lines become headings
+
+- **WHEN** the summary is three lines opening with 開盤：, 收盤： and 看法可能改變：
+- **THEN** each label appears as a heading line and its text as a paragraph below it, with no inline colon label
 
 #### Scenario: Old report without outlook
 

@@ -200,10 +200,49 @@ func (s *Site) renderMarketOutlook(outlook *report.MarketOutlook) string {
 		b.WriteString(s.markdown(*outlook.TrajectoryMD))
 		b.WriteString(`</div></div>`)
 	}
+	if points, ok := outlookPoints(outlook.SummaryMD); ok {
+		b.WriteString(`<div class="market-outlook-reason outlook-points">`)
+		for _, point := range points {
+			b.WriteString(`<div class="outlook-point"><h3 class="outlook-point-label">` + html.EscapeString(point.label) + `</h3><div class="md">` + s.markdown(point.body) + `</div></div>`)
+		}
+		b.WriteString(`</div></div>`)
+		return b.String()
+	}
 	b.WriteString(`<div class="market-outlook-reason"><span class="market-outlook-label">判斷依據</span><div class="md">`)
 	b.WriteString(s.markdown(outlook.SummaryMD))
 	b.WriteString(`</div></div></div>`)
 	return b.String()
+}
+
+// outlookLabels are the fixed headings the guide asks the market outlook to
+// use. When every line of the summary opens with one of them, the page shows
+// each heading on its own line with its text beneath, instead of a list of
+// "heading：text" items.
+var outlookLabels = []string{"開盤", "收盤", "要小心", "看法可能改變", "政治面"}
+
+type outlookPoint struct{ label, body string }
+
+func outlookPoints(summary string) ([]outlookPoint, bool) {
+	var points []outlookPoint
+	for _, line := range strings.Split(strings.TrimSpace(summary), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		line = strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(line, "- "), "* "))
+		matched := false
+		for _, label := range outlookLabels {
+			if rest, ok := strings.CutPrefix(line, label+"："); ok && strings.TrimSpace(rest) != "" {
+				points = append(points, outlookPoint{label, strings.TrimSpace(rest)})
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return nil, false
+		}
+	}
+	return points, len(points) > 0
 }
 
 func renderMarketTrajectoryChart(chart *report.MarketTrajectoryChart, tone string) string {

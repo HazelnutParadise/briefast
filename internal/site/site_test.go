@@ -818,3 +818,28 @@ func TestTrendInsightsSection(t *testing.T) {
 		t.Error("report without trends must not render the section")
 	}
 }
+
+// Fixed outlook headings render on their own line with the text beneath.
+func TestMarketOutlookLabelsBecomeHeadings(t *testing.T) {
+	_, app := setupSite(t)
+	value := fullReport("2026-08-07")
+	value.MarketOutlook = &report.MarketOutlook{Direction: report.MarketUp, SummaryMD: "- 開盤：可能開高。\n- 收盤：偏多，外資買超。\n- 看法可能改變：大型股走弱就沒有明顯方向。"}
+	got := app.renderReport(&value, navToHistory, "", "")
+	for _, want := range []string{
+		`<h3 class="outlook-point-label">開盤</h3><div class="md"><p>可能開高。</p>`,
+		`<h3 class="outlook-point-label">收盤</h3>`,
+		`<h3 class="outlook-point-label">看法可能改變</h3><div class="md"><p>大型股走弱就沒有明顯方向。</p>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if strings.Contains(got, "開盤：") || strings.Contains(got, "<li>") && strings.Contains(got, "可能開高") && strings.Contains(got, "<li>可能開高") {
+		t.Error("label must not stay inline with a colon")
+	}
+
+	value.MarketOutlook.SummaryMD = "開盤可能偏高，收盤偏多。"
+	if got := app.renderReport(&value, navToHistory, "", ""); !strings.Contains(got, "判斷依據") || strings.Contains(got, "outlook-point") {
+		t.Error("free-form summaries keep the single explanation block")
+	}
+}
