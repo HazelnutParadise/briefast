@@ -764,12 +764,12 @@ The guide SHALL require every reader-facing text field to lead with the conclusi
 
 ### Requirement: Bulleted market outlook basis
 
-The guide SHALL require `market_outlook.summary_md` to be a Markdown list of three to five items, each opening with one of the labels 開盤：, 收盤：, 要小心：, 改判條件： or 政治面：, stating the judgement first and its basis after, because the outlook is displayed in a narrow side column.
+The guide SHALL require `market_outlook.summary_md` to be a Markdown list of three to five items, each opening with one of the labels 開盤：, 收盤：, 要小心：, 看法可能改變： or 政治面：, stating the judgement first and its basis after and avoiding analyst jargon such as 改判 or 改看, because the outlook is displayed in a narrow side column.
 
 #### Scenario: Outlook basis as labelled list
 
 - **WHEN** the workflow composes a market outlook with an opening view, a closing view, one countervailing signal and one condition that would change the view
-- **THEN** `summary_md` is a list whose items open with 開盤：, 收盤：, 要小心： and 改判條件：
+- **THEN** `summary_md` is a list whose items open with 開盤：, 收盤：, 要小心： and 看法可能改變：
 
 ### Requirement: Look-back trend insights
 
