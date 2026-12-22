@@ -157,9 +157,7 @@ func (s *Site) renderReport(r *report.Report, nav, notice, conferences string) s
 	b.WriteString(html.EscapeString(r.Headline))
 	b.WriteString(`</h2>`)
 	b.WriteString(renderEditionGuide(r.Industries))
-	b.WriteString(`<details class="overview-details"><summary>閱讀盤前總覽</summary><div class="standfirst md">`)
-	b.WriteString(s.markdown(r.OverviewMD))
-	b.WriteString(`</div></details>`)
+	b.WriteString(s.renderOverview(r.OverviewMD))
 	b.WriteString(`</article>`)
 	b.WriteString(`<aside class="lead-side">`)
 	b.WriteString(s.renderMarketOutlook(r.MarketOutlook))
@@ -175,6 +173,16 @@ func (s *Site) renderReport(r *report.Report, nav, notice, conferences string) s
 	b.WriteString(s.renderStockNews(r.StockNews))
 	b.WriteString(`</main>`)
 	return b.String()
+}
+
+// renderOverview emits the overview disclosure twice, open for landscape
+// screens and collapsed for portrait ones; CSS shows the one that fits. The
+// server cannot see the orientation, and a script setting `open` would be
+// undone whenever a live update replaces this markup.
+func (s *Site) renderOverview(overview string) string {
+	body := `<summary>閱讀盤前總覽</summary><div class="standfirst md">` + s.markdown(overview) + `</div></details>`
+	return `<details class="overview-details overview-landscape" open>` + body +
+		`<details class="overview-details overview-portrait">` + body
 }
 
 func (s *Site) renderMarketOutlook(outlook *report.MarketOutlook) string {
@@ -218,7 +226,7 @@ func (s *Site) renderMarketOutlook(outlook *report.MarketOutlook) string {
 // use. When every line of the summary opens with one of them, the page shows
 // each heading on its own line with its text beneath, instead of a list of
 // "heading：text" items.
-var outlookLabels = []string{"開盤", "收盤", "要小心", "看法可能改變", "政治面"}
+var outlookLabels = []string{"開盤", "收盤", "近期趨勢", "政治面", "要小心", "看法可能改變"}
 
 type outlookPoint struct{ label, body string }
 

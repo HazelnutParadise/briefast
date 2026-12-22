@@ -344,7 +344,7 @@ When a conference brief is ingested or settled, connected homepage sessions SHAL
 
 The homepage and dated report view SHALL display an available daily market outlook in the lead's side column, above today's watch, with a heading styled the same as the today's-watch heading, a fixed label, localized direction, and rendered explanatory text. When `trajectory_chart` exists, both views SHALL render a three-stage qualitative path diagram after the direction and before the `trajectory_md` text. The diagram SHALL directly label opening, intraday, and closing levels relative to the preceding close, visibly identify itself as a scenario rather than index points, and expose an equivalent text description without hover or interaction. When `trajectory_md` exists, both views SHALL label and render it before the explanation. Bullish direction SHALL use Taiwan-market red, bearish direction SHALL use green, and `range` and `uncertain` SHALL use neutral styling. When a stored report has no outlook, neither view SHALL show an empty outlook block; when it has no trajectory or chart, neither view SHALL show an empty label or placeholder. The five fixed sections SHALL keep their existing order.
 
-When every line of the outlook summary opens with one of the fixed labels 開盤, 收盤, 要小心, 看法可能改變 or 政治面 followed by a full-width colon, both views SHALL show each label as its own heading line with its text beneath, in place of the explanation label; otherwise the summary SHALL render as one explanation block.
+When every line of the outlook summary opens with one of the fixed labels 開盤, 收盤, 近期趨勢, 政治面, 要小心 or 看法可能改變 followed by a full-width colon, both views SHALL show each label as its own heading line with its text beneath, in place of the explanation label; otherwise the summary SHALL render as one explanation block.
 
 #### Scenario: Outlook chart and trajectory on both report views
 
@@ -373,7 +373,7 @@ When every line of the outlook summary opens with one of the fixed labels 開盤
 
 ### Requirement: Newspaper illustrations and progressive reading
 
-Both homepage and dated report views SHALL provide an illustrated industry guide using only the current report's industry event counts. The guide SHALL link to matching industry sections, label counts as news coverage rather than market performance, omit empty sectors, and omit itself when no events exist. Four reusable illustrations SHALL depict technology, finance, traditional industry, and real estate using etched ink, halftone, and muted slate-blue, ochre, and gray-brown washes. Unknown industries SHALL retain their escaped names and counts without an unrelated illustration. The full overview and each industry event body SHALL remain in the page behind native keyboard-operable disclosures, initially collapsed, with visible event headlines and unchanged watch items, sources, five-section order, outlook, and disclaimer. The illustration asset SHALL be embedded in the binary and served through a read-only cacheable URL with a valid image MIME type and conditional GET support. Desktop, mobile, dark mode, and print SHALL remain legible; print SHALL reveal disclosure content. Red and green SHALL retain bullish and bearish meaning, and illustrations SHALL NOT encode predictions, fabricated relationships, or fabricated values. No JSON or database change SHALL be required.
+Both homepage and dated report views SHALL provide an illustrated industry guide using only the current report's industry event counts. The guide SHALL link to matching industry sections, label counts as news coverage rather than market performance, omit empty sectors, and omit itself when no events exist. Four reusable illustrations SHALL depict technology, finance, traditional industry, and real estate using etched ink, halftone, and muted slate-blue, ochre, and gray-brown washes. Unknown industries SHALL retain their escaped names and counts without an unrelated illustration. The full overview and each industry event body SHALL remain in the page behind native keyboard-operable disclosures, with visible event headlines and unchanged watch items, sources, five-section order, outlook, and disclaimer. The illustration asset SHALL be embedded in the binary and served through a read-only cacheable URL with a valid image MIME type and conditional GET support. Desktop, mobile, dark mode, and print SHALL remain legible; print SHALL reveal disclosure content. Red and green SHALL retain bullish and bearish meaning, and illustrations SHALL NOT encode predictions, fabricated relationships, or fabricated values. No JSON or database change SHALL be required. The overview disclosure SHALL start expanded when the viewport is wider than tall and collapsed otherwise; industry event disclosures SHALL start collapsed in both.
 
 #### Scenario: Coverage proportions and navigation
 
@@ -396,6 +396,18 @@ Both homepage and dated report views SHALL provide an illustrated industry guide
 
 - **WHEN** a browser requests the embedded image, repeats the request with its ETag, or attempts a POST
 - **THEN** GET returns a valid WebP with cache headers, matching conditional GET returns 304, and POST returns 405
+
+#### Scenario: Overview default follows orientation
+
+- **WHEN** a reader opens a report on a landscape screen
+- **THEN** the full overview is visible at once and activating its summary collapses it
+- **WHEN** a reader opens the same report on a portrait screen
+- **THEN** the overview starts collapsed and activating its summary expands it
+
+#### Scenario: Overview printed once
+
+- **WHEN** a report is printed in either orientation
+- **THEN** the full overview body appears exactly once
 
 ### Requirement: Politics and policy section display
 
