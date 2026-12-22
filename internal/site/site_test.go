@@ -823,11 +823,12 @@ func TestTrendInsightsSection(t *testing.T) {
 func TestMarketOutlookLabelsBecomeHeadings(t *testing.T) {
 	_, app := setupSite(t)
 	value := fullReport("2026-08-07")
-	value.MarketOutlook = &report.MarketOutlook{Direction: report.MarketUp, SummaryMD: "- 開盤：可能開高。\n- 收盤：偏多，外資買超。\n- 看法可能改變：大型股走弱就沒有明顯方向。"}
+	value.MarketOutlook = &report.MarketOutlook{Direction: report.MarketUp, SummaryMD: "- 開盤：可能開高。\n- 收盤：偏多，外資買超。\n- 近期趨勢：推升，題材連兩週發酵。\n- 看法可能改變：大型股走弱就沒有明顯方向。"}
 	got := app.renderReport(&value, navToHistory, "", "")
 	for _, want := range []string{
 		`<h3 class="outlook-point-label">開盤</h3><div class="md"><p>可能開高。</p>`,
 		`<h3 class="outlook-point-label">收盤</h3>`,
+		`<h3 class="outlook-point-label">近期趨勢</h3><div class="md"><p>推升，題材連兩週發酵。</p>`,
 		`<h3 class="outlook-point-label">看法可能改變</h3><div class="md"><p>大型股走弱就沒有明顯方向。</p>`,
 	} {
 		if !strings.Contains(got, want) {

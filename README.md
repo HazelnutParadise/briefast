@@ -13,7 +13,7 @@ flowchart LR
     D --> F[首頁與歷史頁]
 ```
 
-- **前台**：`/` 顯示最新報告，`/history/` 每頁列出 10 份歷史報告並可檢視指定日期。報告頁以淡彩報紙插圖導覽產業，比例依該份報告的新聞則數計算。盤前總覽及產業正文可展開閱讀，原文完整保留。
+- **前台**：`/` 顯示最新報告，`/history/` 每頁列出 10 份歷史報告並可檢視指定日期。報告頁以淡彩報紙插圖導覽產業，比例依該份報告的新聞則數計算。盤前總覽在橫向螢幕預設展開、直向螢幕預設收合，產業正文預設收合，都可點選切換，原文完整保留。
 - **後台**：`/admin/` 以管理員密碼保護，可建立、完整檢視與撤銷 API key，並查看所有成功與拒絕紀錄。
 - **接收 API**：`POST /api/report` 每次查驗 Bearer key，驗證整份 JSON 後以日期為鍵原子 upsert。其他端點見下方「每日流程」。
 - **持久層**：SQLite `data/briefast.db`，啟動時自動套用 migration，啟用 WAL 與 5 秒 busy timeout。
@@ -28,7 +28,7 @@ flowchart LR
   "date": "2026-08-07",
   "headline": "美股收紅開盤氣氛偏多，看漲：台積電、緯創",
   "overview_md": "盤前總覽 markdown",
-  "market_outlook": {"direction": "up", "summary_md": "- 開盤：可能開高。美股收紅，台指期夜盤也偏多。\n- 收盤：偏多。新聞與前一交易日籌碼都偏多。\n- 要小心：權值股若轉弱，判斷要調整。"},
+  "market_outlook": {"direction": "up", "summary_md": "- 開盤：可能開高。美股收紅，台指期夜盤也偏多。\n- 收盤：偏多。新聞與前一交易日籌碼都偏多。\n- 近期趨勢：推升。AI 伺服器新聞熱了兩週，今天又有新訂單。\n- 要小心：權值股若轉弱，判斷要調整。"},
   "trends": {"lookback_from": "2026-07-24", "lookback_to": "2026-08-06", "report_count": 10, "items": [{"kind": "persistent", "title": "AI 伺服器題材連兩週撐住電子股", "detail_md": "最近 10 個交易日有 7 天是科技類第一則新聞。"}, {"kind": "outlook", "title": "題材可能延續，但要看下月營收", "detail_md": "若 8 月營收延續成長，這波可能撐到下一季。"}]},
   "watch_md": "- 今日觀察 markdown 條列",
   "calls": {

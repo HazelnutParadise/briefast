@@ -67,6 +67,9 @@ func TestGuideDailyReportExampleValidatesMarketOutlook(t *testing.T) {
 	if r.Trends == nil || len(r.Trends.Items) == 0 {
 		t.Fatal("daily report example must show trend insights")
 	}
+	if !strings.Contains(r.MarketOutlook.SummaryMD, "- 近期趨勢：") {
+		t.Error("daily report example must weigh the trends in the market outlook")
+	}
 	if r.MarketOutlook.TrajectoryMD != nil || r.MarketOutlook.TrajectoryChart != nil {
 		t.Fatal("daily report example must omit intraday trajectory fields")
 	}
@@ -115,6 +118,9 @@ func TestReadmeReportExampleValidates(t *testing.T) {
 	if r.Trends == nil || len(r.Trends.Items) == 0 {
 		t.Fatal("README example must show trend insights")
 	}
+	if !strings.Contains(r.MarketOutlook.SummaryMD, "- 近期趨勢：") {
+		t.Error("README example must weigh the trends in the market outlook")
+	}
 	if r.MarketOutlook.TrajectoryMD != nil || r.MarketOutlook.TrajectoryChart != nil {
 		t.Fatal("README example must omit intraday trajectory fields")
 	}
@@ -125,5 +131,22 @@ func TestReadmeReportExampleValidates(t *testing.T) {
 	}
 	if errs := r.Validate(); len(errs) != 0 {
 		t.Fatalf("example fails validation: %v", errs)
+	}
+}
+
+// Each block draws on the ones before it, so the guide must present them in
+// that order: a look-back read after the outlook could not inform it.
+func TestGuideOrdersBlocksSoLaterOnesUseEarlierOnes(t *testing.T) {
+	previous := -1
+	for _, heading := range []string{
+		"### 回看近期晨報", "## 2. 判讀產業與個股", "#### 各區塊要互相參考", "### 第一輪：產業", "### 第二輪：個股",
+		"### 第三輪：政治與政策", "### 三輪判讀後的回頭對照", "## 3. 法說會排程與會前報告", "### 寫趨勢洞察",
+		"### 當日大盤走勢預測", "### 寫今日觀察、總覽與標題", "### 全篇對照", "### 報告 JSON 格式", "## 5. POST 到網站 API",
+	} {
+		at := strings.Index(guide.DailyBrief, "\n"+heading+"\n")
+		if at <= previous {
+			t.Errorf("heading %q at %d, want after %d", heading, at, previous)
+		}
+		previous = at
 	}
 }

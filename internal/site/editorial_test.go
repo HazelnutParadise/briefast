@@ -68,13 +68,19 @@ func TestEditorialDisclosuresOnHomeAndHistory(t *testing.T) {
 			at := sy.NewAppTest(page)
 			at.Run()
 			got := renderedHTML(t, at)
-			for _, want := range []string{`class="overview-details"`, "閱讀盤前總覽", "總覽內容", `id="industry-0"`, `href="#industry-0"`, "sector-tech", `class="event-details"`, "記憶體產業內容", "封測產業內容", Disclaimer} {
+			for _, want := range []string{"閱讀盤前總覽", "總覽內容", `id="industry-0"`, `href="#industry-0"`, "sector-tech", `class="event-details"`, "記憶體產業內容", "封測產業內容", Disclaimer} {
 				if !strings.Contains(got, want) {
 					t.Errorf("missing %q", want)
 				}
 			}
-			if strings.Contains(got, `class="overview-details" open`) || strings.Contains(got, `class="event-details" open`) {
-				t.Error("long body starts expanded")
+			// Landscape screens get the open copy, portrait ones the collapsed copy.
+			for _, want := range []string{`<details class="overview-details overview-landscape" open>`, `<details class="overview-details overview-portrait">`} {
+				if strings.Count(got, want) != 1 {
+					t.Errorf("want exactly one %s", want)
+				}
+			}
+			if strings.Contains(got, `class="event-details" open`) {
+				t.Error("industry body starts expanded")
 			}
 			for _, section := range []string{"overview", "watch", "calls", "industries", "stock-news"} {
 				if !strings.Contains(got, `data-section="`+section+`"`) {
