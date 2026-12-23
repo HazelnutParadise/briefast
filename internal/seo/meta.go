@@ -39,6 +39,9 @@ type Reports interface {
 type Deps struct {
 	Reports Reports
 	Config  Config
+	// SharedHeadHTML 是 syralit.toml 的 head_html。DocumentFunc 回傳的 HeadHTML 會
+	// 整段取代它，所以要在這裡接回去，全站共用的標籤（例如網站圖示）才不會消失。
+	SharedHeadHTML string
 }
 
 // PageKind 指出這一份 DocumentFunc 服務哪一種頁面。歷史頁掛在 StripPrefix 之
@@ -56,7 +59,7 @@ const (
 func (d Deps) DocumentFunc(kind PageKind) func(*http.Request) sy.Document {
 	return func(r *http.Request) sy.Document {
 		meta := d.metaFor(kind, r)
-		return sy.Document{Title: meta.Title, HeadHTML: renderMetaTags(meta)}
+		return sy.Document{Title: meta.Title, HeadHTML: renderMetaTags(meta) + d.SharedHeadHTML}
 	}
 }
 

@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -344,5 +347,66 @@ func TestAPIRoutesMatchOverviewAndOpenAPI(t *testing.T) {
 	handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/reports", nil))
 	if w.Code != http.StatusNotFound || !strings.Contains(w.Header().Get("Content-Type"), "application/json") || !strings.Contains(w.Body.String(), briefapi.GuidePointer) {
 		t.Fatalf("unknown API path = %d %q %s", w.Code, w.Header().Get("Content-Type"), w.Body.String())
+	}
+}
+
+// TestSiteIconsAreLinkedAndServed 從頁面 head 取出圖示網址再實際請求，確保標籤與
+// 路由不會各自改名。三種公開頁走 DocumentFunc，後台走 syralit.toml，兩條路都要有。
+func TestSiteIconsAreLinkedAndServed(t *testing.T) {
+	s, err := store.Open(filepath.Join(t.TempDir(), "briefast.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	handler := newHandler(s)
+	request := func(method, target string) *httptest.ResponseRecorder {
+		t.Helper()
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(method, target, nil))
+		return w
+	}
+
+	iconLink := regexp.MustCompile(`<link rel="(icon|apple-touch-icon)"[^>]* href="([^"]+)"`)
+	for _, page := range []string{"/", "/history/", "/history/?date=2026-01-01", "/conference/", "/admin/"} {
+		links := map[string]string{}
+		matches := iconLink.FindAllStringSubmatch(request(http.MethodGet, page).Body.String(), -1)
+		for _, m := range matches {
+			links[m[1]] = m[2]
+		}
+		if len(matches) != 2 || len(links) != 2 {
+			t.Errorf("GET %s icon links = %v, want one icon and one apple-touch-icon", page, matches)
+		}
+		for rel, contentType := range map[string]string{"icon": "image/x-icon", "apple-touch-icon": "image/png"} {
+			if links[rel] == "" {
+				continue
+			}
+			got := request(http.MethodGet, links[rel])
+			if got.Code != http.StatusOK || got.Header().Get("Content-Type") != contentType || got.Body.Len() == 0 {
+				t.Errorf("%s from %s: GET %q = %d %q", rel, page, links[rel], got.Code, got.Header().Get("Content-Type"))
+			}
+			conditional := httptest.NewRequest(http.MethodGet, links[rel], nil)
+			conditional.Header.Set("If-None-Match", got.Header().Get("ETag"))
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, conditional)
+			if w.Code != http.StatusNotModified {
+				t.Errorf("conditional GET %s = %d, want 304", links[rel], w.Code)
+			}
+		}
+	}
+
+	ico := request(http.MethodGet, "/favicon.ico").Body.Bytes()
+	if len(ico) < 6 || !bytes.Equal(ico[:4], []byte{0, 0, 1, 0}) {
+		t.Fatal("favicon.ico is not an ICO file")
+	}
+	var sizes []int
+	for i := 0; i < int(ico[4]); i++ {
+		sizes = append(sizes, int(ico[6+16*i]))
+	}
+	if want := []int{16, 24, 32, 48}; !slices.Equal(sizes, want) {
+		t.Errorf("favicon.ico sizes = %v, want %v", sizes, want)
+	}
+	touch, err := png.DecodeConfig(request(http.MethodGet, "/apple-touch-icon.png").Body)
+	if err != nil || touch.Width != 180 || touch.Height != 180 {
+		t.Errorf("apple-touch-icon.png = %dx%d, %v", touch.Width, touch.Height, err)
 	}
 }
