@@ -370,7 +370,7 @@ Closing prices SHALL serve as judgement context — for example whether news app
 
 The guide SHALL determine, after reading `.env` and before any news collection begins, whether the current date in the Asia/Taipei timezone is a Taiwan stock market trading day. On a non-trading day the run SHALL end immediately: no collection, no judgement, no report composition, and no POST. The operator-facing run report SHALL state the closure reason (weekend, or the matching calendar entry name).
 
-The determination MUST be based on verifiable rules, never on model memory or general knowledge: Saturday and Sunday SHALL always be treated as non-trading days; any other date SHALL be checked against the TWSE OpenAPI holiday schedule endpoint `https://openapi.twse.com.tw/v1/holidaySchedule/holidaySchedule`, whose entries carry dates in ROC format (e.g. `1150101` for 2026-01-01).
+The determination MUST be based on verifiable rules, never on model memory or general knowledge: Saturday and Sunday SHALL always be treated as non-trading days; any other date SHALL be checked against the TWSE holiday schedule for the calendar year of the report date, `https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?response=json&date={YYYY}0101`, whose entries carry dates as `YYYY-MM-DD`. The response SHALL be used only when it is JSON, `stat` is `ok`, and `queryYear` equals the year of the report date; otherwise it SHALL count as a failed fetch.
 
 Calendar entries MUST be classified before use: an entry whose name or description states the market is closed (「市場無交易」, 「放假」, 「補假」) marks a non-trading day; informational entries that mark trading days (「開始交易日」, 「最後交易日」) MUST NOT be treated as closures. A date with no matching closure entry on a weekday SHALL be treated as a trading day.
 
@@ -404,6 +404,11 @@ If the holiday schedule fetch fails on a weekday, the guide SHALL retry once; if
 
 - **WHEN** the holiday schedule endpoint fails twice (initial attempt plus one retry) on a weekday
 - **THEN** the run proceeds as a trading day and the endpoint failure is listed in the operator-facing run report, not in report content
+
+#### Scenario: Schedule covers a different year
+
+- **WHEN** the holiday schedule response covers a year other than the year of the report date
+- **THEN** the response counts as a failed fetch and is retried once, and the operator-facing run report lists the failure if the retry also fails
 
 ---
 
