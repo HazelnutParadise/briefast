@@ -61,6 +61,7 @@ func TestChannelVideoPlaysNewestUploadWithoutAutoplay(t *testing.T) {
 		`referrerpolicy="strict-origin-when-cross-origin"`,
 		`title="Briefast YouTube 頻道最新影片"`,
 		`href="https://www.youtube.com/@briefast"`,
+		`<p>掌握產業與股市脈動</p>`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("channel video missing %q", want)
