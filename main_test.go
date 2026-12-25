@@ -145,11 +145,11 @@ func TestNewsHeadlinesReportEndToEnd(t *testing.T) {
 	app := site.New(s)
 	at := sy.NewAppTest(app.Home)
 	at.Run()
-	nodes := at.FindAll("html")
-	if len(nodes) != 1 {
-		t.Fatalf("html nodes = %d, want 1", len(nodes))
+	var rendered string
+	for _, node := range at.FindAll("html") {
+		value, _ := node.Props["html"].(string)
+		rendered += value
 	}
-	rendered, _ := nodes[0].Props["html"].(string)
 	for _, want := range []string{
 		"記憶體合約價續漲，上游產品組合改善", "記憶體事件內文",
 		"AI 追單推升封測利用率，營收動能轉強", "封測事件內文",

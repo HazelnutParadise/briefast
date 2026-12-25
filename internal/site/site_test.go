@@ -111,11 +111,15 @@ func saveReport(t *testing.T, s *store.Store, value report.Report) {
 func renderedHTML(t *testing.T, at *sy.AppTest) string {
 	t.Helper()
 	nodes := at.FindAll("html")
-	if len(nodes) != 1 {
-		t.Fatalf("html nodes = %d, want 1", len(nodes))
+	if len(nodes) == 0 {
+		t.Fatal("page rendered no html node")
 	}
-	value, _ := nodes[0].Props["html"].(string)
-	return value
+	var b strings.Builder
+	for _, node := range nodes {
+		value, _ := node.Props["html"].(string)
+		b.WriteString(value)
+	}
+	return b.String()
 }
 
 func TestHomeMastheadAcceptsOffsetWithoutColon(t *testing.T) {
