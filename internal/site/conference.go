@@ -233,7 +233,7 @@ func (s *Site) renderConference(item *store.Conference) string {
 	b.WriteString(renderFundamentals(brief.Fundamentals))
 	b.WriteString(`<section class="section" data-section="detail">`)
 	b.WriteString(s.renderEntryWatch(brief.WatchMD))
-	b.WriteString(renderChips(brief.Chips))
+	b.WriteString(renderChips("籌碼面", brief.Chips))
 	if len(brief.Sources) > 0 {
 		b.WriteString(`<div class="srcs"><span class="lbl">來源</span>`)
 		for _, source := range brief.Sources {
