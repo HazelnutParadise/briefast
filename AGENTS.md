@@ -43,6 +43,7 @@ Briefast 的專案操作約定。任何 agent 動工前先讀完這份文件。
 - API key 依已定案需求明文保存並可重複檢視。不得在 log、錯誤訊息或文件範例洩漏真實 token。
 - 文件語言標示由 `syralit.toml` 的 `lang` 提供，三個 Syralit app 共用。
 - 公開頁每頁不同的 head 中繼資料（title、description、canonical、Open Graph）由 `internal/seo` 的 `DocumentFunc` 產生，在 shell 渲染前由框架呼叫，首頁與歷史頁各掛一份，後台不掛所以沒有中繼資料。不要再引入攔截並改寫回應的中介軟體。
+- 每一頁都要有的 head 標籤（目前是網站圖示）放 `syralit.toml` 的 `head_html`。`DocumentFunc` 回傳的 `HeadHTML` 會整段取代它，所以公開頁由 `seo.Deps.SharedHeadHTML` 接回來，後台則直接沿用。
 - 公開頁不要呼叫 `sy.PageTitle`。標題由 `DocumentFunc` 在第一個回應寫入，`SetPageConfig` 會在連線後覆蓋它，造成爬蟲與訪客看到不同標題。後台沒有 `DocumentFunc`，`PageTitle` 是它的標題來源。
 - 視覺遵循 `DESIGN.md` 與 benchmark：零圓角、零陰影、規線只到大區塊、台股紅漲綠跌永不反轉、每個公開報告頁都有固定免責聲明。
 - migration 已進版控後視為不可變；資料結構變更新增下一版 migration，不修改既有 migration。

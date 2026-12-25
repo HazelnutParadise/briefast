@@ -55,8 +55,12 @@ func newHandler(s *store.Store) http.Handler {
 	adminApp := admin.New(s)
 
 	// 公開頁各自帶自己的 DocumentFunc 產生每頁中繼資料；後台不帶，因此沒有中繼
-	// 資料，但仍沿用 syralit.toml 的語言設定。
-	crawler := seo.Deps{Reports: s, Config: seo.Config{SiteURL: os.Getenv("BRIEFAST_SITE_URL")}}
+	// 資料，但仍沿用 syralit.toml 的語言設定與共用 head 標籤。
+	crawler := seo.Deps{
+		Reports:        s,
+		Config:         seo.Config{SiteURL: os.Getenv("BRIEFAST_SITE_URL")},
+		SharedHeadHTML: cfg.HeadHTML,
+	}
 	homeCfg, historyCfg, conferenceCfg := cfg, cfg, cfg
 	homeCfg.DocumentFunc = crawler.DocumentFunc(seo.PageHome)
 	historyCfg.DocumentFunc = crawler.DocumentFunc(seo.PageHistory)
@@ -69,6 +73,8 @@ func newHandler(s *store.Store) http.Handler {
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /assets/editorial-sectors-v1.webp", site.EditorialIllustrationHandler())
+	mux.Handle("GET /favicon.ico", site.FaviconHandler())
+	mux.Handle("GET /apple-touch-icon.png", site.AppleTouchIconHandler())
 	briefapi.Mount(mux, briefapi.Routes(s, public))
 	mux.Handle("GET /robots.txt", crawler.RobotsHandler())
 	mux.Handle("GET /sitemap.xml", crawler.SitemapHandler())
