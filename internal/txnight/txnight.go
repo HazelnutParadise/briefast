@@ -1,6 +1,7 @@
 // Package txnight reads two TAIFEX TX daily CSV downloads and derives the
 // pre-market overnight signal: the report date's night-session close against
-// the preceding trading day's regular close for the same contract.
+// the preceding trading day's regular-session settlement price for the same
+// contract, the base TAIFEX itself uses for the published change.
 package txnight
 
 import (
@@ -19,21 +20,21 @@ import (
 	"golang.org/x/text/encoding/traditionalchinese"
 )
 
-var requiredColumns = []string{"交易日期", "契約", "到期月份(週別)", "收盤價", "成交量", "交易時段"}
+var requiredColumns = []string{"交易日期", "契約", "到期月份(週別)", "收盤價", "成交量", "結算價", "交易時段"}
 
 var monthContract = regexp.MustCompile(`^\d{6}$`)
 
 // Result is the verified signal returned by POST /api/tx-night.
 type Result struct {
-	ReportDate           string  `json:"report_date"`
-	PreviousRegularDate  string  `json:"previous_regular_date"`
-	Contract             string  `json:"contract"`
-	NightClose           float64 `json:"night_close"`
-	PreviousRegularClose float64 `json:"previous_regular_close"`
-	ChangePoints         float64 `json:"change_points"`
-	ChangePct            float64 `json:"change_pct"`
-	Direction            string  `json:"direction"`
-	NightVolume          int64   `json:"night_volume"`
+	ReportDate          string  `json:"report_date"`
+	PreviousRegularDate string  `json:"previous_regular_date"`
+	Contract            string  `json:"contract"`
+	NightClose          float64 `json:"night_close"`
+	PreviousSettlement  float64 `json:"previous_settlement"`
+	ChangePoints        float64 `json:"change_points"`
+	ChangePct           float64 `json:"change_pct"`
+	Direction           string  `json:"direction"`
+	NightVolume         int64   `json:"night_volume"`
 }
 
 type csvRow map[string]string
@@ -83,7 +84,7 @@ func Signal(reportDate, previousDate string, reportCSV, previousCSV []byte) (Res
 		if traded == 0 {
 			continue
 		}
-		price, err := positivePrice(row["收盤價"], "夜盤")
+		price, err := positivePrice(row["收盤價"], "夜盤收盤價")
 		if err != nil {
 			return Result{}, err
 		}
@@ -106,15 +107,15 @@ func Signal(reportDate, previousDate string, reportCSV, previousCSV []byte) (Res
 		}
 	}
 	if len(regular) != 1 {
-		return Result{}, fmt.Errorf("%s 找不到唯一的 TX %s 一般時段收盤", previousDate, night.contract)
+		return Result{}, fmt.Errorf("%s 找不到唯一的 TX %s 一般時段資料", previousDate, night.contract)
 	}
-	regularClose, err := positivePrice(regular[0]["收盤價"], "前一交易日日盤")
+	settlement, err := positivePrice(regular[0]["結算價"], "前一交易日日盤結算價")
 	if err != nil {
 		return Result{}, err
 	}
 
-	change := new(big.Rat).Sub(night.close, regularClose)
-	pct := new(big.Rat).Mul(new(big.Rat).Quo(change, regularClose), big.NewRat(100, 1))
+	change := new(big.Rat).Sub(night.close, settlement)
+	pct := new(big.Rat).Mul(new(big.Rat).Quo(change, settlement), big.NewRat(100, 1))
 	direction := "flat"
 	switch change.Sign() {
 	case 1:
@@ -123,15 +124,15 @@ func Signal(reportDate, previousDate string, reportCSV, previousCSV []byte) (Res
 		direction = "down"
 	}
 	return Result{
-		ReportDate:           reportDate,
-		PreviousRegularDate:  previousDate,
-		Contract:             night.contract,
-		NightClose:           toFloat(night.close),
-		PreviousRegularClose: toFloat(regularClose),
-		ChangePoints:         toFloat(change),
-		ChangePct:            roundTo(pct, 4),
-		Direction:            direction,
-		NightVolume:          night.volume,
+		ReportDate:          reportDate,
+		PreviousRegularDate: previousDate,
+		Contract:            night.contract,
+		NightClose:          toFloat(night.close),
+		PreviousSettlement:  toFloat(settlement),
+		ChangePoints:        toFloat(change),
+		ChangePct:           roundTo(pct, 4),
+		Direction:           direction,
+		NightVolume:         night.volume,
 	}, nil
 }
 
@@ -214,7 +215,7 @@ func allBlank(fields []string) bool {
 func positivePrice(value, context string) (*big.Rat, error) {
 	price, ok := new(big.Rat).SetString(strings.ReplaceAll(value, ",", ""))
 	if !ok || price.Sign() <= 0 {
-		return nil, fmt.Errorf("%s收盤價無效：%s", context, value)
+		return nil, fmt.Errorf("%s無效：%s", context, value)
 	}
 	return price, nil
 }

@@ -54,7 +54,7 @@ func txUpload(t *testing.T, handler http.Handler, token string, fields map[strin
 func txFiles(t *testing.T) map[string][]byte {
 	return map[string][]byte{
 		"report_csv":   txCSV(t, "2026/09/24,TX,202610  ,-,-,-,47909,-,-,28947,-,-,-,-,-,-,,盤後,"),
-		"previous_csv": txCSV(t, "2026/09/23,TX,202610  ,-,-,-,48336,-,-,32929,-,-,-,-,-,-,,一般,"),
+		"previous_csv": txCSV(t, "2026/09/23,TX,202610  ,-,-,-,48336,-,-,32929,48312,-,-,-,-,-,,一般,"),
 	}
 }
 
@@ -67,8 +67,8 @@ func TestTXNightReturnsSignal(t *testing.T) {
 		t.Fatalf("狀態碼 = %d, body=%s", w.Code, w.Body.String())
 	}
 	body := assertPointer(t, w)
-	if body["ok"] != true || body["contract"] != "202610" || body["change_points"] != float64(-427) ||
-		body["direction"] != "down" || body["night_volume"] != float64(28947) || body["change_pct"] != -0.8834 {
+	if body["ok"] != true || body["contract"] != "202610" || body["change_points"] != float64(-403) ||
+		body["direction"] != "down" || body["previous_settlement"] != float64(48312) || body["night_volume"] != float64(28947) || body["change_pct"] != -0.8342 {
 		t.Fatalf("回應 = %v", body)
 	}
 	if n := countLogsWithAction(t, s, "txnight_rejected_validation"); n != 0 {
