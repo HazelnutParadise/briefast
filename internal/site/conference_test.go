@@ -223,7 +223,7 @@ func TestConferencePageRendersAllBlocks(t *testing.T) {
 		"基本面", "當月營收（2026-08）", "13,744,103", "13,382,706",
 		`<span class="change up">較上月 +2.70%</span>`, `<span class="change up">較去年同月 +1.54%</span>`, `<span class="change down">累計較去年 -5.32%</span>`,
 		"2026Q2 累計", "71,289,957", "0.38 元",
-		"觀察重點", "觀察 2 奈米量產時程", "籌碼面", "+54,759 張",
+		"觀察重點", "觀察 2 奈米量產時程", `籌碼面<span class="chips-date">台股 2026/8/6（四）</span>`, "+54,759 張",
 		`>來源甲</a>`, `>來源乙</a>`, `>來源丙</a>`,
 		"報告產生 2026-10-10 07:50", "公告日期 2026-10-10", Disclaimer, `href="/"`,
 	} {

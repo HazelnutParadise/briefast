@@ -510,7 +510,7 @@ func TestChipBlockRendersScaledBarsAndSummary(t *testing.T) {
 	value.StockNews[0].Chips = chipsFixture()
 	entry := newsEntry(app.renderStockNews(value.StockNews), "n-1001")
 
-	if !strings.Contains(entry, "籌碼面") {
+	if !strings.Contains(entry, "前一交易日籌碼") {
 		t.Fatalf("chip block missing: %s", entry)
 	}
 	for _, want := range []string{
@@ -524,13 +524,13 @@ func TestChipBlockRendersScaledBarsAndSummary(t *testing.T) {
 		`<span class="chips-item">三大法人 +56,807 張</span>`,
 		`<span class="chips-item">融資 -18,270 張</span>`,
 		`<span class="chips-item">融券 +9,056 張</span>`,
-		`<span class="chips-item">資料日期 2026-08-06</span>`,
+		`<span class="chips-label">前一交易日籌碼<span class="chips-date">台股 2026/8/6（四）</span></span>`,
 	} {
 		if !strings.Contains(entry, want) {
 			t.Errorf("chip block missing %q: %s", want, entry)
 		}
 	}
-	if watch, chips, srcs := strings.Index(entry, "短多觀察內容"), strings.Index(entry, "籌碼面"), strings.Index(entry, `class="srcs"`); watch < 0 || chips <= watch || srcs <= chips {
+	if watch, chips, srcs := strings.Index(entry, "短多觀察內容"), strings.Index(entry, "前一交易日籌碼"), strings.Index(entry, `class="srcs"`); watch < 0 || chips <= watch || srcs <= chips {
 		t.Errorf("chip block is out of order (watch=%d chips=%d srcs=%d): %s", watch, chips, srcs, entry)
 	}
 }
@@ -564,8 +564,22 @@ func TestChipBlockOmitsMissingMarginAndZeroNetRows(t *testing.T) {
 	if !strings.Contains(entry, `<span class="chip-bar flat" style="width:0.00%"></span>`) || !strings.Contains(entry, `<span class="chip-val flat">+0 張</span>`) {
 		t.Errorf("zero net row is not rendered as a neutral zero-width bar: %s", entry)
 	}
-	if !strings.Contains(entry, "三大法人 +56,807 張") || !strings.Contains(entry, "資料日期 2026-08-06") {
+	if !strings.Contains(entry, "三大法人 +56,807 張") || !strings.Contains(entry, "台股 2026/8/6（四）") {
 		t.Errorf("summary line lost the total or the data date: %s", entry)
+	}
+}
+
+// 2026-12-25 台股休市，12/28（一）的晨報用的是 12/24（四）的籌碼。日期要帶星期，
+// 讀者才看得出這是休市前最後一個交易日，不是漏抓或過期的資料。
+func TestChipBlockAfterHolidayNamesTheLastTradingDay(t *testing.T) {
+	_, app := setupSite(t)
+	value := fullReport("2026-12-28")
+	value.StockNews[0].Chips = chipsFixture()
+	value.StockNews[0].Chips.Date = "2026-12-24"
+	entry := newsEntry(app.renderStockNews(value.StockNews), "n-1001")
+
+	if !strings.Contains(entry, `前一交易日籌碼<span class="chips-date">台股 2026/12/24（四）</span>`) {
+		t.Errorf("chip block does not name the last trading day: %s", entry)
 	}
 }
 
@@ -573,7 +587,7 @@ func TestLegacyEntriesRenderNoChipBlock(t *testing.T) {
 	_, app := setupSite(t)
 	legacy := fullReport("2026-08-07")
 	got := app.renderReport(&legacy, navToHistory, "", "")
-	if strings.Contains(got, "籌碼面") || strings.Contains(got, `class="chips"`) {
+	if strings.Contains(got, "籌碼") || strings.Contains(got, `class="chips"`) {
 		t.Fatalf("report without chips rendered a chip block: %s", got)
 	}
 }

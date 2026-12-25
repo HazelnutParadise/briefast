@@ -470,7 +470,7 @@ func (s *Site) renderStockNews(news []report.StockNews) string {
 		b.WriteString(`</div><div class="news-body md">`)
 		b.WriteString(s.markdown(item.SummaryMD))
 		b.WriteString(s.renderEntryWatch(item.WatchMD))
-		b.WriteString(renderChips(item.Chips))
+		b.WriteString(renderChips("前一交易日籌碼", item.Chips))
 		b.WriteString(renderSources(item.Sources))
 		b.WriteString(`</div></article>`)
 	}
@@ -488,8 +488,10 @@ func (s *Site) renderEntryWatch(value string) string {
 // renderChips draws the previous trading day's institutional flows as three
 // bars sized on the server. Widths are relative to the largest absolute value
 // within the entry, so a bar reads as weight against this stock's own biggest
-// mover rather than against the whole market.
-func renderChips(chips *report.Chips) string {
+// mover rather than against the whole market. The label is the caller's: a daily
+// report shows the trading day before it, while a conference brief is read days
+// after it was written, so only the date next to the label is safe there.
+func renderChips(label string, chips *report.Chips) string {
 	if chips == nil {
 		return ""
 	}
@@ -505,7 +507,7 @@ func renderChips(chips *report.Chips) string {
 	}
 
 	var b strings.Builder
-	b.WriteString(`<div class="chips"><span class="chips-label">籌碼面</span>`)
+	b.WriteString(`<div class="chips"><span class="chips-label">` + label + `<span class="chips-date">台股 ` + html.EscapeString(dataDate(chips.Date)) + `</span></span>`)
 	for _, row := range rows {
 		width := 0.0
 		if peak > 0 {
@@ -521,14 +523,14 @@ func renderChips(chips *report.Chips) string {
 	if chips.ShortChange != nil {
 		b.WriteString(chipsSeparator + chipsFragment(`融券 `+signedLots(*chips.ShortChange)))
 	}
-	b.WriteString(chipsSeparator + chipsFragment(`資料日期 `+html.EscapeString(chips.Date)) + `</p></div>`)
+	b.WriteString(`</p></div>`)
 	return b.String()
 }
 
 const chipsSeparator = `<span class="chips-sep">・</span>`
 
 // chipsFragment keeps a figure and its label on one line, so a narrow column
-// never splits a date or a lot count across two rows.
+// never splits a lot count across two rows.
 func chipsFragment(text string) string {
 	return `<span class="chips-item">` + text + `</span>`
 }
@@ -668,8 +670,19 @@ func displayDate(value string) string {
 	if err != nil {
 		return value
 	}
-	weekdays := []string{"日", "一", "二", "三", "四", "五", "六"}
 	return fmt.Sprintf("%d 年 %d 月 %d 日（%s）", t.Year(), t.Month(), t.Day(), weekdays[t.Weekday()])
+}
+
+var weekdays = [...]string{"日", "一", "二", "三", "四", "五", "六"}
+
+// dataDate is the compact date beside market figures. The weekday lets a reader
+// see at a glance that a gap over a weekend or holiday is not stale data.
+func dataDate(value string) string {
+	t, err := time.Parse("2006-01-02", value)
+	if err != nil {
+		return value
+	}
+	return fmt.Sprintf("%d/%d/%d（%s）", t.Year(), t.Month(), t.Day(), weekdays[t.Weekday()])
 }
 
 func displayGeneratedAt(value string) string {
