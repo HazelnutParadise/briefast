@@ -83,7 +83,10 @@ func (s *Site) Home() {
 		sy.Error("無法載入報告")
 		return
 	}
-	sy.HTML(styles + s.renderReport(r, navToHistory, "", s.renderConferences()) + footer())
+	// 影片要能撐過報告更新，必須是獨立節點，所以首頁的報告在它前後各放一段。
+	sy.HTML(styles + masthead(reportDateLine(r), navToHistory) + `<main class="briefast shell">` + s.renderFront(r) + `</main>`)
+	s.embedChannelVideo()
+	sy.HTML(`<div class="briefast shell">` + s.renderBody(r, s.renderConferences()) + `</div>` + footer())
 	s.embedAd()
 }
 
@@ -152,6 +155,15 @@ func (s *Site) renderReport(r *report.Report, nav, notice, conferences string) s
 	b.WriteString(masthead(reportDateLine(r), nav))
 	b.WriteString(notice)
 	b.WriteString(`<main class="briefast shell">`)
+	b.WriteString(s.renderFront(r))
+	b.WriteString(s.renderBody(r, conferences))
+	b.WriteString(`</main>`)
+	return b.String()
+}
+
+// renderFront is the day's conclusion: the lead and the recent trends.
+func (s *Site) renderFront(r *report.Report) string {
+	var b strings.Builder
 	b.WriteString(`<section class="lead">`)
 	b.WriteString(`<article class="lead-main" data-section="overview"><p class="kicker">盤前總覽</p><h2 class="headline">`)
 	b.WriteString(html.EscapeString(r.Headline))
@@ -165,13 +177,18 @@ func (s *Site) renderReport(r *report.Report, nav, notice, conferences string) s
 	b.WriteString(s.markdown(r.WatchMD))
 	b.WriteString(`</div></div></aside></section>`)
 	b.WriteString(s.renderTrends(r.Trends))
+	return b.String()
+}
+
+// renderBody is everything after the front, from politics to stock news.
+func (s *Site) renderBody(r *report.Report, conferences string) string {
+	var b strings.Builder
 	b.WriteString(s.renderPolitics(r.Politics))
 	b.WriteString(renderCalls(r.Calls))
 	b.WriteString(conferences)
 	b.WriteString(adSlot)
 	b.WriteString(s.renderIndustries(r.Industries))
 	b.WriteString(s.renderStockNews(r.StockNews))
-	b.WriteString(`</main>`)
 	return b.String()
 }
 
