@@ -116,16 +116,16 @@ func Routes(s *store.Store, notifier Notifier) []Route {
 		},
 		{
 			Method: http.MethodPost, Path: "/api/tx-night", Auth: true, Handler: TXNightHandler(s),
-			Summary: "上傳兩份期交所 TX 每日行情 CSV（CP950），取得報告日夜盤對前一交易日同契約日盤的漲跌",
+			Summary: "上傳兩份期交所 TX 每日行情 CSV（CP950），取得報告日夜盤對前一交易日同契約日盤結算價的漲跌",
 			RequestBody: map[string]any{"required": true, "content": map[string]any{"multipart/form-data": map[string]any{"schema": object(map[string]any{
 				"report_date": dateSchema(), "previous_date": dateSchema(),
 				"report_csv": map[string]any{"type": "string", "format": "binary"}, "previous_csv": map[string]any{"type": "string", "format": "binary"},
 			}, "report_date", "previous_date", "report_csv", "previous_csv")}}},
 			Success: jsonContent(object(map[string]any{
 				"ok": constant(true), "report_date": dateSchema(), "previous_regular_date": dateSchema(), "contract": str(),
-				"night_close": positive(), "previous_regular_close": positive(), "change_points": map[string]any{"type": "number"},
+				"night_close": positive(), "previous_settlement": positive(), "change_points": map[string]any{"type": "number"},
 				"change_pct": map[string]any{"type": "number"}, "direction": enum("up", "down", "flat"), "night_volume": integer(),
-			}, "ok", "report_date", "previous_regular_date", "contract", "night_close", "previous_regular_close", "change_points", "change_pct", "direction", "night_volume")),
+			}, "ok", "report_date", "previous_regular_date", "contract", "night_close", "previous_settlement", "change_points", "change_pct", "direction", "night_volume")),
 			Errors: []int{400, 401, 405},
 		},
 	}

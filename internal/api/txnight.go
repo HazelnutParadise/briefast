@@ -56,16 +56,16 @@ func TXNightHandler(s *store.Store) http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
-			"ok":                     true,
-			"report_date":            result.ReportDate,
-			"previous_regular_date":  result.PreviousRegularDate,
-			"contract":               result.Contract,
-			"night_close":            result.NightClose,
-			"previous_regular_close": result.PreviousRegularClose,
-			"change_points":          result.ChangePoints,
-			"change_pct":             result.ChangePct,
-			"direction":              result.Direction,
-			"night_volume":           result.NightVolume,
+			"ok":                    true,
+			"report_date":           result.ReportDate,
+			"previous_regular_date": result.PreviousRegularDate,
+			"contract":              result.Contract,
+			"night_close":           result.NightClose,
+			"previous_settlement":   result.PreviousSettlement,
+			"change_points":         result.ChangePoints,
+			"change_pct":            result.ChangePct,
+			"direction":             result.Direction,
+			"night_volume":          result.NightVolume,
 		})
 	})
 }
