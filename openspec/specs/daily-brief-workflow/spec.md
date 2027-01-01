@@ -618,9 +618,9 @@ On every trading-day run, the guide SHALL direct the agent to fetch the official
 
 ### Requirement: Evidence-based daily market outlook
 
-The daily workflow SHALL include a `market_outlook` object with `direction` and nonblank `summary_md` in every new report. It SHALL omit `trajectory_md` and `trajectory_chart` from new reports and SHALL NOT forecast intraday continuation, reversals, three-phase paths, or turn times. It SHALL assess the opening tendency and closing direction independently from verified pre-report evidence. It SHALL express a supported opening tendency in `summary_md` relative to the preceding TAIEX close, without treating night futures as the opening price. When opening evidence is insufficient, it SHALL briefly state that the opening tendency is uncertain without discarding a supported closing judgment. The `direction` field SHALL describe the report-date TAIEX close relative to the preceding trading-day close: `up`, `down`, `range` (a small close-to-close move expected for a stated reason), or `uncertain`. When closing evidence is insufficient it SHALL choose `uncertain`, while retaining any supported opening judgment. The summary SHALL explain the basis, material countervailing signals, and decisive observable conditions without repetitive statements that the intraday path cannot be judged.
+The daily workflow SHALL include a `market_outlook` object with `direction` and nonblank `summary_md` in every new report. It SHALL omit `trajectory_md` and `trajectory_chart` from new reports and SHALL NOT forecast intraday continuation, reversals, three-phase paths, or turn times. It SHALL assess the opening tendency and closing direction independently from verified pre-report evidence. It SHALL express a supported opening tendency in `summary_md` relative to the preceding TAIEX close, without treating night futures as the opening price. When opening evidence is insufficient, it SHALL briefly state that the opening tendency is uncertain without discarding a supported closing judgment. The `direction` field SHALL describe the report-date TAIEX close relative to the preceding trading-day close: `up` or `down`. Every report SHALL give one of the two, and weak closing evidence SHALL be expressed as lower confidence in the 收盤： item. The summary SHALL explain the basis, material countervailing signals, and decisive observable conditions without repetitive statements that the intraday path cannot be judged.
 
-Before composing the outlook, the workflow SHALL check the latest completed U.S. trading session available before generation, including dated Nasdaq Composite and SOX performance, and record sources and session dates. It SHALL obtain the completed TAIFEX TX night session attributed to the report trading date and compare its close with the preceding trading date's regular-session settlement price for the same contract, stating the change in the report against that settlement price and never against the regular close. It SHALL use valid TX data as opening evidence and explain material agreement or divergence with U.S. markets and Taiwan-specific news, prior-trading-day chip data, index-significant stocks, and relevant conference information when available. It SHALL derive the closing direction as stated in the night-strength requirement. It SHALL NOT fabricate point targets, probabilities, live observations, or evidence. Missing or unusable TX data SHALL be retried once; the workflow SHALL continue with other verified inputs and record the failure only in the operator report. Existing stored reports and API support for legacy trajectory fields SHALL remain unchanged.
+Before composing the outlook, the workflow SHALL check the latest completed U.S. trading session available before generation, including dated Nasdaq Composite and SOX performance, and record sources and session dates. It SHALL obtain the completed TAIFEX TX night session attributed to the report trading date and compare its close with the preceding trading date's regular-session settlement price for the same contract, stating the change in the report against that settlement price and never against the regular close. It SHALL use valid TX data as opening evidence and explain material agreement or divergence with U.S. markets and Taiwan-specific news, prior-trading-day chip data, index-significant stocks, and relevant conference information when available. It SHALL derive the closing direction as stated in the daily closing direction requirement. It SHALL NOT fabricate point targets, probabilities, live observations, or evidence. Missing or unusable TX data SHALL be retried once; the workflow SHALL continue with other verified inputs and record the failure only in the operator report. Existing stored reports and API support for legacy trajectory fields SHALL remain unchanged.
 
 #### Scenario: Opening and closing supported
 
@@ -629,8 +629,8 @@ Before composing the outlook, the workflow SHALL check the latest completed U.S.
 
 #### Scenario: Opening supported without closing support
 
-- **WHEN** TX supports a lower opening but other evidence cannot support a closing direction
-- **THEN** the workflow emits `direction: "uncertain"`, retains the lower-opening judgment with its basis and closing uncertainty in `summary_md`, and omits both trajectory fields
+- **WHEN** TX supports a lower opening and the closing evidence is weak
+- **THEN** the workflow emits `direction: "down"`, states lower confidence in the close and what could reverse it in `summary_md`, and omits both trajectory fields
 
 #### Scenario: Closing supported without opening support
 
@@ -639,8 +639,8 @@ Before composing the outlook, the workflow SHALL check the latest completed U.S.
 
 #### Scenario: Conflicting signals
 
-- **WHEN** opposing signals support neither an opening tendency nor a closing direction
-- **THEN** the workflow emits `direction: "uncertain"`, explains the conflict and decisive observation in `summary_md`, and omits both trajectory fields without an intraday-path disclaimer
+- **WHEN** opposing signals leave both the opening tendency and the close in doubt
+- **THEN** the workflow emits the direction given by the daily closing direction requirement, explains the conflict, the lower confidence and the decisive observation in `summary_md`, and omits both trajectory fields without an intraday-path disclaimer
 
 #### Scenario: U.S. semiconductor signal diverges
 
@@ -652,10 +652,10 @@ Before composing the outlook, the workflow SHALL check the latest completed U.S.
 - **WHEN** a U.S. index has no verifiable close and date for the latest completed session
 - **THEN** the workflow treats that index as unavailable, does not describe an older close as last night's performance, and bases the outlook on the remaining verified evidence
 
-#### Scenario: TX night evidence supports the opening only
+#### Scenario: TX night evidence is weak for the close
 
 - **WHEN** a verified TX night result has a nonzero change but its night strength is below 0.5
-- **THEN** the workflow uses it for the opening tendency and does not derive a closing direction from it
+- **THEN** the workflow uses it for the opening tendency, gives the same closing direction, and states lower confidence in the close
 
 #### Scenario: TX night evidence conflicts with other evidence
 
@@ -669,26 +669,42 @@ Before composing the outlook, the workflow SHALL check the latest completed U.S.
 
 ---
 
-### Requirement: Night strength decides whether a closing direction is given
+### Requirement: Closing direction given every trading day
 
-The guide SHALL define night strength as the absolute TX night change in percent divided by the population standard deviation of the last 20 daily TAIEX close-to-close changes before the report date, computed from the TWSE index history. At 0.5 or more, `direction` SHALL follow the night session, and material news that appeared after the night close SHALL only be able to change it to `uncertain`. Below 0.5, `direction` SHALL be `uncertain`. Without a usable night strength, the workflow SHALL judge from its other verified evidence.
-
-U.S. indices, the TSMC ADR and the TX night session SHALL count as one reason. Profit-taking after a large gain SHALL NOT be used as a reason for a lower close. `range` SHALL be used only with a stated reason to expect a move smaller than half the 20-day volatility. The ratio and the historical frequencies SHALL NOT appear in the report.
+`direction` SHALL be `up` or `down` in every new report and SHALL follow the TX night session. When the night session is flat or unavailable after one retry, it SHALL follow the TSMC ADR's latest completed session, then the SOX, and otherwise be `up`. Other evidence SHALL explain risks and confidence and SHALL NOT reverse the direction.
 
 #### Scenario: Weak night signal
 
 - **WHEN** the night session falls 0.95% and the 20-day volatility is 2.52%
-- **THEN** night strength is 0.38, the opening item may say a lower open, and `direction` is `uncertain`
+- **THEN** `direction` is `down` and the 收盤： item states lower confidence and what could make the close reverse
+
+#### Scenario: Night session unavailable
+
+- **WHEN** the night session cannot be verified and the TSMC ADR rose in its latest completed session
+- **THEN** `direction` is `up` with lower confidence
+
+### Requirement: Night strength sets the stated confidence
+
+The guide SHALL define night strength as the absolute TX night change in percent divided by the population standard deviation of the last 20 daily TAIEX close-to-close changes before the report date. At 0.5 or more the closing view SHALL be stated with higher confidence; below 0.5, or when it cannot be computed, with lower confidence. Material news after the night close SHALL lower the confidence. The ratio and historical frequencies SHALL NOT appear in the report.
 
 #### Scenario: Strong night signal
 
 - **WHEN** the night session falls 1.84% and the 20-day volatility is 2.52%
-- **THEN** night strength is 0.73 and `direction` is `down`
+- **THEN** night strength is 0.73, `direction` is `down`, and the closing view is stated with higher confidence
 
 #### Scenario: Material news after a strong night session
 
 - **WHEN** night strength is 0.8 upward and a material negative event is reported after the night close
-- **THEN** the workflow may set `direction` to `uncertain` and does not set it to `down`
+- **THEN** `direction` stays `up`, the confidence is lowered, and the event appears in 要小心：
+
+### Requirement: Overnight evidence counted once
+
+U.S. indices, the TSMC ADR and the TX night session SHALL count as one reason. Profit-taking after a large gain SHALL NOT be used as a reason for a lower close.
+
+#### Scenario: Same overnight news in three markets
+
+- **WHEN** the SOX, the TSMC ADR and the night session all fell overnight
+- **THEN** the report presents them as one reason
 
 ### Requirement: Previous market view checked against the outcome
 
@@ -874,7 +890,7 @@ The guide SHALL require every reader-facing field to name the market and the act
 
 ### Requirement: Reader-facing evidence limits
 
-The guide SHALL separate collection status, which stays in the run report, from limits that change a conclusion, which readers must see. When missing evidence would change a direction or its confidence, the report SHALL state in one short sentence beside that judgement what cannot be judged and what to watch, without saying why the data is missing, and SHALL use `uncertain` or `none` for a direction it cannot support. When missing data would not change the judgement, the report SHALL omit it with no placeholder, zero or explanation and SHALL keep the direction.
+The guide SHALL separate collection status, which stays in the run report, from limits that change a conclusion, which readers must see. When missing evidence would change a direction or its confidence, the report SHALL state in one short sentence beside that judgement what cannot be judged and what to watch, without saying why the data is missing, and SHALL use `none` for a stock or conference direction it cannot support. The closing direction of the index SHALL always be given, with lower confidence stated. When missing data would not change the judgement, the report SHALL omit it with no placeholder, zero or explanation and SHALL keep the direction.
 
 #### Scenario: Non-critical data missing
 
@@ -883,5 +899,5 @@ The guide SHALL separate collection status, which stays in the run report, from 
 
 #### Scenario: Closing evidence insufficient
 
-- **WHEN** the evidence cannot support a closing direction for the index
-- **THEN** `direction` is `uncertain` and the 收盤： item says the closing direction is not judged for now and names the condition to watch, with no mention of a source failure
+- **WHEN** the evidence for the index close is weak
+- **THEN** `direction` is still `up` or `down`, and the 收盤： item states lower confidence and names the condition to watch, with no mention of a source failure
