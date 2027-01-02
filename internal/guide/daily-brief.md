@@ -2,7 +2,7 @@
 
 這份說明由 `GET /api/guide` 提供。每個端點的參數、請求與回應格式見 `GET /api/openapi.json`，端點清單見 `GET /api`。API 回應裡的 `guide` 欄位只是提醒先讀這份說明，處理回應時忽略它。
 
-每個交易日開盤前依序完成以下五步。各區塊的判斷要互相參考，所以寫作順序不能調換：回看近期晨報 → 產業 → 個股 → 政治與政策 → 法說會 → 趨勢洞察 → 大盤預測 → 今日觀察、總覽與標題。只送內容，禁止產生或呼叫 Artifact DSL。
+每個交易日開盤前依序完成第 1 到第 5 步。08:46 之後另外執行一次第 6 步「開盤前更新」，那次執行只讀「執行前檢查」與第 6 步，不重新蒐集新聞。各區塊的判斷要互相參考，所以寫作順序不能調換：回看近期晨報 → 產業 → 個股 → 政治與政策 → 法說會 → 趨勢洞察 → 大盤預測 → 今日觀察、總覽與標題。只送內容，禁止產生或呼叫 Artifact DSL。
 
 **報告是公開網頁，不放任何人的私人資訊。** 晨報與法說會會前報告的每個欄位都會公開在網站上。執行環境裡可能看得到網站維運者或其他人的私人資料，例如持股、庫存、成本、交易紀錄、帳戶、券商、資金規模、投資計畫、記帳表或研究筆記，這些一律不得寫進報告，也不得影響選股、多空判斷與大盤判斷。報告只依據本說明指定的公開新聞與市場資料，不以「我」「我們」「你」的持股或部位為對象寫作。
 
@@ -48,7 +48,7 @@ curl --silent --show-error \
   "${BRIEFAST_URL%/}/api/report/2026-08-06"
 ```
 
-日期從台北時區的前一個交易日起算，回 `404` 就再往前一天，最多往前查 5 天。取到 `200` 就以 `previous.json` 裡 `report.generated_at` 的值為窗口起點；5 天內都是 `404`（首次執行或長假後）就以過去 24 小時為窗口。`401` 比照第 5 步處理，停止並回報。
+日期從台北時區的前一個交易日起算，回 `404` 就再往前一天，最多往前查 5 天。取到 `200` 就以 `previous.json` 裡 `report.generated_at` 的值為窗口起點，但它晚於那一天台北 07:30 時改用 07:30，因為第 6 步會把時間改成更新當下，卻沒有蒐集新聞；5 天內都是 `404`（首次執行或長假後）就以過去 24 小時為窗口。`401` 比照第 5 步處理，停止並回報。
 
 ### 分批蒐集
 
@@ -1127,7 +1127,7 @@ curl --silent --show-error \
   "${BRIEFAST_URL%/}/api/report/2026-08-07"
 ```
 
-`404` 表示該日尚無報告，直接進入送出流程。`200` 表示已有報告，比對 `existing.json` 裡 `report` 與本次報告的 `industries` 條目數、`stock_news` 條目數與 `politics` 事件數（既有版本沒有 `politics` 欄位時算 0）：
+`404` 表示該日尚無報告，直接進入送出流程。`200` 而且既有的 `generated_at` 是當天 08:45 以後，表示第 6 步已經更新過，停止，不要用較早的判斷蓋掉它。其他 `200` 表示已有報告，比對 `existing.json` 裡 `report` 與本次報告的 `industries` 條目數、`stock_news` 條目數與 `politics` 事件數（既有版本沒有 `politics` 欄位時算 0）：
 
 - 三項都不少於既有版本：照下方流程 POST，不需額外確認。
 - 任一項少於既有版本：停止，不要 POST。說明本次為什麼內容較少（例如某來源失敗、當日新聞確實稀少），等待指示後再決定是否覆寫。
@@ -1160,3 +1160,76 @@ curl --silent --show-error \
 - 其他非 `200`：視為失敗，不重試，停止並附上完整 response body。
 
 任何非 200 都不得回報成發布成功。重試前不得改變 `date` 或省略原有內容。
+
+## 6. 開盤前更新（08:46～08:58）
+
+台指期日盤 08:45 開盤，比早上的報告多看到三個多小時的消息。用 2021/1～2026/8 共 1,373 個交易日驗證，跟台指期 08:45 開盤同方向，收盤猜對 76%，跟夜盤是 72%。所以開盤後拿這個價格重新判斷一次收盤方向。
+
+**只改大盤的判斷，其他內容一個字都不動。** 不重新蒐集新聞，不改產業、個股、政治、趨勢與 `calls`。
+
+### 什麼時候不更新
+
+遇到下列任一情況就停止，保留早上的報告，在執行回報寫明原因：
+
+- 交易日閘門判定休市。
+- 已過台北時間 08:58。開盤後不得再改收盤預測。
+- `GET /api/report/{今天}` 回 `404`。早上的報告還沒發布時，每分鐘再查一次，到 08:54 還沒有就停止。
+- 下面的報價指令中止，隔 30 秒重試一次仍然中止。
+
+### 取得台指期開盤價
+
+把今天的報告存成 `existing.json`，08:46 以後執行：
+
+```bash
+python3 - <<'PY'
+import json, urllib.request
+from datetime import datetime, timedelta, timezone
+TPE = timezone(timedelta(hours=8))
+start = datetime.now(TPE).replace(hour=8, minute=45, second=0, microsecond=0).timestamp()
+base = "https://ws.api.cnyes.com/ws/api/v1/"
+def get(path):
+    req = urllib.request.Request(base + path, headers={"User-Agent": "Mozilla/5.0"})
+    return json.load(urllib.request.urlopen(req, timeout=20))["data"]
+bars = get("charting/history?symbol=TWF:TXF:FUTURES&resolution=1&quote=1")
+quote = get("quote/quotes/TWF:TXF:FUTURES")[0]
+first = min(zip(bars["t"], bars["o"]))
+price, settle = quote["19"], quote["21"]
+assert start <= first[0] <= start + 300, "還不是今天日盤的資料"
+assert quote["200007"] >= start, "報價不是今天日盤的"
+assert abs(price / first[1] - 1) < 0.005, "兩份開盤價對不起來"
+change = price - settle
+print("台指期 08:45 開盤 %.0f，前一日盤結算價 %.0f，%+.0f 點（%+.2f%%）" % (price, settle, change, change / settle * 100))
+PY
+```
+
+早上的報告若寫了夜盤收盤點數與漲跌點數，用它們反推前一日盤結算價，要和指令印出的相同。不同就視為資料有問題，停止更新。結算日換到下個月份的契約時會不同，這種日子也不更新。
+
+### 改哪些欄位
+
+複製 `existing.json` 的 `report` 成 `report.json`，只改這些地方：
+
+- `market_outlook.direction`：開盤價高於結算價填 `up`，低於填 `down`，相同就不更新。
+- `summary_md` 的 `開盤：`：改成「可能開高」或「可能開低」，寫出台指期 08:45 的開盤點數、比前一日盤結算價高或低多少點與百分比。
+- `summary_md` 的 `收盤：`：寫新的方向與把握。漲跌幅達到「夜盤強弱」算出的近 20 日波動的一半，把握寫較高，否則寫較低。近 20 日波動算不出來時寫較低。方向和早上不同時，第一句先寫「看法和早上不同」，再寫改變的原因是台指期開盤後的價格。
+- `generated_at`：改成現在的時間。網站會顯示更新時間。
+- **方向和早上不同時**，再改 `headline`、`overview_md`、`watch_md`，以及 `summary_md` 其他條目裡和新方向衝突的句子，讓整份報告是同一個結論。方向相同就不動這些欄位。
+
+文字規則和第 4 步相同。報告裡不寫猜對比例、門檻，也不提這是第幾次執行。
+
+### 送出前檢查
+
+```bash
+python3 - <<'PY'
+import json
+old, new = json.load(open("existing.json"))["report"], json.load(open("report.json"))
+allowed = {"market_outlook", "generated_at"}
+if old["market_outlook"]["direction"] != new["market_outlook"]["direction"]:
+    allowed |= {"headline", "overview_md", "watch_md"}
+changed = {k for k in old.keys() | new.keys() if old.get(k) != new.get(k)}
+assert changed <= allowed, changed - allowed
+assert new["market_outlook"]["direction"] in ("up", "down")
+print("改動的欄位：", sorted(changed))
+PY
+```
+
+通過後確認還沒過 08:58，用第 5 步的「送出」指令與錯誤處理 POST。執行回報寫：早上與現在的方向、台指期開盤價與漲跌、有沒有改方向、送出時間。

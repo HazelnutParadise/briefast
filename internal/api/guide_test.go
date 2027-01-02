@@ -36,7 +36,7 @@ func TestGuideServesMarkdownWithoutLogging(t *testing.T) {
 	if w.Body.String() != guide.DailyBrief {
 		t.Fatal("回應內容不是嵌入的流程說明")
 	}
-	for _, step := range []string{"交易日閘門", "## 1. 蒐集產業與股市新聞", "## 2. 判讀產業與個股", "## 3. 法說會", "## 4. 組成並驗證報告 JSON", "## 5. POST 到網站 API"} {
+	for _, step := range []string{"交易日閘門", "## 1. 蒐集產業與股市新聞", "## 2. 判讀產業與個股", "## 3. 法說會", "## 4. 組成並驗證報告 JSON", "## 5. POST 到網站 API", "## 6. 開盤前更新"} {
 		if !strings.Contains(w.Body.String(), step) {
 			t.Fatalf("說明缺少 %q", step)
 		}
